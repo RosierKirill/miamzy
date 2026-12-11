@@ -1,0 +1,68 @@
+$ npm run test:sabotage
+(chaque sabotage est appliqué sur une copie temporaire du projet ; le vrai code n'est pas modifié)
+
+== Sabotage « 404 » : la vérification « commande introuvable » est retirée (cas 10)
+   (src/routes.ts)
+   ✖ ROUGE : une commande ou un utilisateur inexistant renvoie 404 au format Problem Details
+   raison : Error: Cannot read properties of undefined (reading 'id')
+    at toOrderSummary (/tmp/miamzy-sabotage-1s6hQF/src/dto.ts:24:9)
+
+== Sabotage « idempotence » : le middleware Idempotency-Key est retiré de la route de paiement
+   (src/routes.ts)
+   ✖ ROUGE : un paiement envoyé 3 fois avec la même clé ne débite qu'une fois, et les 3 réponses sont identiques
+   ✖ ROUGE : un paiement sans clé d'idempotence est refusé, et rien n'est débité
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « plafond » : le plafond de 100 sur ?limit= est retiré
+   (src/routes.ts)
+   ✖ ROUGE : la liste plafonne à 100 éléments, lit seulement la page en base, et la page suivante ne répète rien
+   raison : AssertionError [ERR_ASSERTION]: jamais plus que le maximum
+
+== Sabotage « tout-lire » : la liste lit toute la table puis découpe en mémoire (cas 3)
+   (src/routes.ts)
+   ✖ ROUGE : la liste plafonne à 100 éléments, lit seulement la page en base, et la page suivante ne répète rien
+   raison : AssertionError [ERR_ASSERTION]: la base ne doit lire que la page demandée
+      at TestContext.<anonymous> (/tmp/miamzy-sabotage-OfY5Ky/test/api.test.ts:76:10)
+
+== Sabotage « fuite » : l'e-mail est ajouté aux colonnes lues ET au profil, sous le nom « contact »
+   (src/dto.ts)
+   ✖ ROUGE : le profil et les commandes ne renvoient jamais l'e-mail, le téléphone ni le mot de passe haché
+   raison : AssertionError [ERR_ASSERTION]: liste fermée de champs
+  + actual - expected
+
+== Sabotage « select-etoile » : le profil renvoie la ligne brute de la base, sans DTO (cas 5)
+   (src/routes.ts)
+   ✖ ROUGE : le profil et les commandes ne renvoient jamais l'e-mail, le téléphone ni le mot de passe haché
+   raison : AssertionError [ERR_ASSERTION]: liste fermée de champs
+  + actual - expected
+
+== Sabotage « json-500 » : le JSON illisible n'est plus rattrapé : il tombe en 500
+   (src/errors.ts)
+   ✖ ROUGE : JSON illisible : 400 et jamais 500 ; panier vide : 422 qui désigne le champ à corriger
+   raison : Error: Unexpected end of JSON input
+    at JSON.parse (<anonymous>)
+
+== Sabotage « prix-client » : le total envoyé par le client est accepté
+   (src/routes.ts)
+   ✖ ROUGE : créer une commande renvoie 201 + Location, et le total vient du menu, pas du client
+   raison : AssertionError [ERR_ASSERTION]: le totalCents envoyé par le client est ignoré
+
+== Sabotage « double-remise » : la remise est appliquée une 2e fois au paiement (cas 9)
+   (src/routes.ts)
+   ✖ ROUGE : un code promo réduit le prix une seule fois, jusqu'au paiement ; sans code rien ne change
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « compteur-apres » : le compteur est placé après un accès à la base
+   (src/app.ts)
+   ✖ ROUGE : un téléphone qui envoie trop de positions reçoit des 429, sans écriture en base, et les autres livreurs passent
+   ✖ ROUGE : au-delà de la limite : 429 + Retry-After, sans toucher la base, et un autre client passe toujours
+   raison : AssertionError [ERR_ASSERTION]: aucune requête SQL pour les positions refusées
+
+== Sabotage « livreur-sans-limite » : la limite par livreur est retirée (étape 9)
+   (src/couriers.ts)
+   ✖ ROUGE : un téléphone qui envoie trop de positions reçoit des 429, sans écriture en base, et les autres livreurs passent
+   raison : AssertionError [ERR_ASSERTION]: rafale de 3, puis 429
+  + actual - expected
+
+11/11 sabotage(s) détecté(s) par les tests
+code de sortie : 0

@@ -1,0 +1,54 @@
+################ ÉTAPE 3 — Une liste qui ne déborde jamais ################
+
+== Sans paramètre : une page de 20, pas 5 000 commandes
+$ curl http://127.0.0.1:3103/v1/orders
+HTTP/1.1 200 OK
+data : 20 commandes (ids 1 à 20) | limit : 20 | nextCursor : MjA
+1re commande : {"id":1,"userId":244,"restaurantId":9,"status":"paid","totalCents":1000,"createdAt":"2026-01-15T21:34:00.000Z","subtotalCents":1000,"discountCents":0,"promoCode":null}
+
+
+== Page suivante avec le curseur reçu
+$ curl http://127.0.0.1:3103/v1/orders?cursor=MjA
+HTTP/1.1 200 OK
+data : 20 commandes (ids 21 à 40) | limit : 20 | nextCursor : NDA
+1re commande : {"id":21,"userId":253,"restaurantId":1,"status":"paid","totalCents":2730,"createdAt":"2026-10-06T15:58:00.000Z","subtotalCents":2730,"discountCents":0,"promoCode":null}
+
+
+== Demande de 100 000 éléments : plafonnée à 100
+$ curl http://127.0.0.1:3103/v1/orders?limit=100000
+HTTP/1.1 200 OK
+data : 100 commandes (ids 1 à 100) | limit : 100 | nextCursor : MTAw
+1re commande : {"id":1,"userId":244,"restaurantId":9,"status":"paid","totalCents":1000,"createdAt":"2026-01-15T21:34:00.000Z","subtotalCents":1000,"discountCents":0,"promoCode":null}
+
+
+== Requête réellement envoyée à la base pour cette demande (journal DB_TRACE)
+    Dans le code : SELECT * FROM orders WHERE id > ? ORDER BY id LIMIT ?
+    Exécutée     : SELECT * FROM orders WHERE id > 0.0 ORDER BY id LIMIT 101.0
+    → la base lit 101 lignes (100 + 1 pour savoir s'il y a une suite), pas 5 000
+
+== Plan d'exécution SQLite : recherche sur la clé primaire, jamais un parcours complet
+    SEARCH orders USING INTEGER PRIMARY KEY (rowid>?)
+
+== Paramètres invalides → 400
+$ curl http://127.0.0.1:3103/v1/orders?limit=-5
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/bad-request",
+  "title": "Requête invalide",
+  "status": 400,
+  "detail": "« limit » doit être un entier positif (reçu : « -5 »).",
+  "instance": "/v1/orders?limit=-5"
+}
+
+$ curl http://127.0.0.1:3103/v1/orders?cursor=falsifie
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/bad-request",
+  "title": "Requête invalide",
+  "status": 400,
+  "detail": "« cursor » est invalide. Utilisez la valeur nextCursor reçue.",
+  "instance": "/v1/orders?cursor=falsifie"
+}
+

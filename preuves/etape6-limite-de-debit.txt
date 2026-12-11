@@ -1,0 +1,37 @@
+== Client A (127.0.0.1) : boucle de 200 requêtes GET /v1/orders/1, le plus vite possible
+Durée : 287 ms
+┌─────────┬────────┬────────┐
+│ (index) │ statut │ nombre │
+├─────────┼────────┼────────┤
+│ 0       │ '200'  │ 60     │
+│ 1       │ '429'  │ 140    │
+└─────────┴────────┴────────┘
+OK_A=60
+
+== Première réponse 429 (requête n°61)
+HTTP 429
+retry-after: 1
+ratelimit-limit: 60
+ratelimit-remaining: 0
+content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/rate-limited",
+  "title": "Trop de requêtes",
+  "status": 429,
+  "detail": "Limite de 60 requêtes en rafale, puis 1 par seconde, dépassée. Réessayez dans 1 s (en-tête Retry-After).",
+  "instance": "/v1/orders/1",
+  "retryAfterSeconds": 1
+}
+
+== Pendant que A est bloqué, client B (127.0.0.2) : 5 requêtes
+Statuts de B : 200, 200, 200, 200, 200
+OK_B=5
+
+A juste après : 429 (Retry-After: 1 s)
+A après avoir attendu 1 s : 200
+OK_A_FIN=1
+
+== La base a-t-elle été touchée par les requêtes refusées ?
+Réponses 200 au total (A + B) : 66
+Requêtes SQL « SELECT * FROM orders WHERE id = ? » exécutées : 66
+OUI, identiques : les 429 n'ont exécuté aucune requête SQL

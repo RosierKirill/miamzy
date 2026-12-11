@@ -1,0 +1,115 @@
+== Commande 13 (pending), clé 6a33a95c-056d-40d6-aadc-1f3d6d80d2a2
+
+== Paiements en base pour la commande 13 AVANT
+┌─────────┐
+│ (index) │
+├─────────┤
+└─────────┘
+
+== Envoi n°1, même clé
+HTTP/1.1 201 Created
+X-Powered-By: Express
+RateLimit-Limit: 60
+Location: /v1/orders/13/payments/4225
+Content-Type: application/json; charset=utf-8
+Content-Length: 103
+ETag: W/"67-pNzUahepxlZ87U9gGJMejwV3SCM"
+
+{"id":4225,"orderId":13,"amountCents":7950,"status":"succeeded","createdAt":"2026-12-10T14:57:55.216Z"}
+
+
+== Envoi n°2, même clé
+HTTP/1.1 201 Created
+X-Powered-By: Express
+RateLimit-Limit: 60
+Location: /v1/orders/13/payments/4225
+Content-Type: application/json; charset=utf-8
+Content-Length: 103
+ETag: W/"67-pNzUahepxlZ87U9gGJMejwV3SCM"
+
+{"id":4225,"orderId":13,"amountCents":7950,"status":"succeeded","createdAt":"2026-12-10T14:57:55.216Z"}
+
+
+== Envoi n°3, même clé
+HTTP/1.1 201 Created
+X-Powered-By: Express
+RateLimit-Limit: 60
+Location: /v1/orders/13/payments/4225
+Content-Type: application/json; charset=utf-8
+Content-Length: 103
+ETag: W/"67-pNzUahepxlZ87U9gGJMejwV3SCM"
+
+{"id":4225,"orderId":13,"amountCents":7950,"status":"succeeded","createdAt":"2026-12-10T14:57:55.216Z"}
+
+
+== Les 3 réponses sont-elles identiques ? (en-têtes Date et RateLimit-Remaining exclus : ils changent à chaque requête)
+OUI : identiques
+
+== Paiements en base pour la commande 13 APRÈS 3 envois
+┌─────────┬──────┬──────────┬──────────────┬─────────────┬────────────────────────────┐
+│ (index) │ id   │ order_id │ amount_cents │ status      │ created_at                 │
+├─────────┼──────┼──────────┼──────────────┼─────────────┼────────────────────────────┤
+│ 0       │ 4225 │ 13       │ 7950         │ 'succeeded' │ '2026-12-10T14:57:55.216Z' │
+└─────────┴──────┴──────────┴──────────────┴─────────────┴────────────────────────────┘
+
+== Clé différente, autre commande (23) : nouveau paiement
+HTTP/1.1 201 Created
+X-Powered-By: Express
+RateLimit-Limit: 60
+Location: /v1/orders/23/payments/4226
+Content-Type: application/json; charset=utf-8
+Content-Length: 103
+ETag: W/"67-Lu5/ciITDFpVfDUtQkP3Vh8gvHE"
+
+{"id":4226,"orderId":23,"amountCents":9050,"status":"succeeded","createdAt":"2026-12-10T14:57:55.328Z"}
+
+
+== Clé différente, même commande 13 (déjà payée) : 409, aucun débit
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+RateLimit-Limit: 60
+Content-Type: application/problem+json; charset=utf-8
+Content-Length: 206
+ETag: W/"ce-prfJnvbJ/tBSD6rn3nouDGmVLkc"
+
+{"type":"/errors/order-already-paid","title":"Commande déjà payée","status":409,"detail":"La commande 13 est déjà payée. Aucun nouveau débit n'a été effectué.","instance":"/v1/orders/13/payments"}
+
+
+== Sans clé : refusé avec un message clair
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+RateLimit-Limit: 60
+Content-Type: application/problem+json; charset=utf-8
+Content-Length: 377
+ETag: W/"179-U0RTyrzJFxw3TGGW0UM/pqpShdE"
+
+{"type":"/errors/idempotency-key-missing","title":"Clé d'idempotence manquante","status":400,"detail":"Ajoutez un en-tête « Idempotency-Key » contenant un identifiant unique (un UUID) généré par votre application. Réutilisez la même valeur si vous renvoyez ce paiement après une coupure réseau : il ne sera débité qu'une fois.","instance":"/v1/orders/13/payments"}
+
+
+== Même clé réutilisée pour une autre commande : 422
+HTTP/1.1 422 Unprocessable Entity
+X-Powered-By: Express
+RateLimit-Limit: 60
+Content-Type: application/problem+json; charset=utf-8
+Content-Length: 256
+ETag: W/"100-dXgyeBBWVQSptp3Z1D8h6XfmuFs"
+
+{"type":"/errors/idempotency-key-reused","title":"Clé d'idempotence déjà utilisée","status":422,"detail":"Cette clé a déjà servi pour une autre requête. Générez une nouvelle clé pour chaque nouveau paiement.","instance":"/v1/orders/23/payments"}
+
+
+== Table des paiements pour les deux commandes
+┌─────────┬──────┬──────────┬──────────────┬─────────────┬────────────────────────────┐
+│ (index) │ id   │ order_id │ amount_cents │ status      │ created_at                 │
+├─────────┼──────┼──────────┼──────────────┼─────────────┼────────────────────────────┤
+│ 0       │ 4225 │ 13       │ 7950         │ 'succeeded' │ '2026-12-10T14:57:55.216Z' │
+│ 1       │ 4226 │ 23       │ 9050         │ 'succeeded' │ '2026-12-10T14:57:55.328Z' │
+└─────────┴──────┴──────────┴──────────────┴─────────────┴────────────────────────────┘
+
+== Table des clés d'idempotence
+┌─────────┬────────────────────────────────────────┬────────┬─────────────┬───────────────────────────────┬────────────────────────────┐
+│ (index) │ key                                    │ state  │ status_code │ location                      │ created_at                 │
+├─────────┼────────────────────────────────────────┼────────┼─────────────┼───────────────────────────────┼────────────────────────────┤
+│ 0       │ '6a33a95c-056d-40d6-aadc-1f3d6d80d2a2' │ 'done' │ 201         │ '/v1/orders/13/payments/4225' │ '2026-12-10T14:57:55.211Z' │
+│ 1       │ '54a922a3-832f-4c00-a7ba-21cbe9304e02' │ 'done' │ 201         │ '/v1/orders/23/payments/4226' │ '2026-12-10T14:57:55.328Z' │
+│ 2       │ 'eb02d40a-943d-4267-b2fd-eccb0c60648a' │ 'done' │ 409         │ null                          │ '2026-12-10T14:57:55.384Z' │
+└─────────┴────────────────────────────────────────┴────────┴─────────────┴───────────────────────────────┴────────────────────────────┘

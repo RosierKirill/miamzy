@@ -1,0 +1,7 @@
+node_modules/
+*.db
+*.db-*
+dist/
+
+# Support du TP (page de l enseignant), pas un livrable
+TP*.html

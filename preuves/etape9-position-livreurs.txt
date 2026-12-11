@@ -1,0 +1,38 @@
+== Avant : un client lit la position du livreur 2 (aucune position encore)
+GET /couriers/2/location → 404 Position inconnue
+
+== Livreur 1 (téléphone qui bugue) : 250 positions en 5 s
+┌─────────┬────────────────────────────────┬────────┐
+│ (index) │ statut                         │ nombre │
+├─────────┼────────────────────────────────┼────────┤
+│ 0       │ '200'                          │ 3      │
+│ 1       │ '201'                          │ 1      │
+│ 2       │ '429 (limite du livreur)'      │ 61     │
+│ 3       │ "429 (limite de l'adresse IP)" │ 185    │
+└─────────┴────────────────────────────────┴────────┘
+Exemple de 429 : Retry-After: 3 s
+{"type":"/errors/rate-limited","title":"Trop de requêtes","status":429,"detail":"Limite de 3 positions en rafale, puis 0.4 par seconde, dépassée. Réessayez dans 3 s (en-tête Retry-After).","instance":"/v1/couriers/1/location","retryAfterSeconds":3}
+OK_1=4
+
+== Livreur 2 (normal), pendant ce temps
+┌─────────┬───────┬────────┬────────────┐
+│ (index) │ envoi │ statut │ durée (ms) │
+├─────────┼───────┼────────┼────────────┤
+│ 0       │ 1     │ 201    │ '30.8'     │
+│ 1       │ 2     │ 200    │ '4.4'      │
+│ 2       │ 3     │ 200    │ '6.4'      │
+└─────────┴───────┴────────┴────────────┘
+OK_2=3
+
+== Un client lit les deux positions
+GET /couriers/1/location → 200 {"courierId":1,"firstName":"Hugo","lat":45.772314,"lng":4.846511,"updatedAt":"2026-12-10T15:09:25.642Z"}
+GET /couriers/2/location → 200 {"courierId":2,"firstName":"Samir","lat":45.758014,"lng":4.832211,"updatedAt":"2026-12-10T15:09:27.663Z"}
+
+== Erreurs
+Coordonnées invalides → 422 [{"field":"lat","message":"Latitude obligatoire, nombre entre -90 et 90."},{"field":"lng","message":"Longitude obligatoire, nombre entre -180 et 180."}]
+Livreur inconnu → 404 Le livreur 999 n'existe pas.
+
+== Base de données
+Positions acceptées (200/201) pour les deux livreurs : 7
+Écritures SQL dans courier_locations : 7  → les 429 n'ont rien écrit
+Lignes dans courier_locations : 2 (une par livreur : seule la dernière position est gardée)

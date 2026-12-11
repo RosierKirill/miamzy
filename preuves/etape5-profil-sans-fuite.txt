@@ -1,0 +1,38 @@
+== Colonnes de la table users
+┌─────────┬─────────────────┬───────────┐
+│ (index) │ colonne         │ type      │
+├─────────┼─────────────────┼───────────┤
+│ 0       │ 'id'            │ 'INTEGER' │
+│ 1       │ 'first_name'    │ 'TEXT'    │
+│ 2       │ 'last_name'     │ 'TEXT'    │
+│ 3       │ 'email'         │ 'TEXT'    │
+│ 4       │ 'phone'         │ 'TEXT'    │
+│ 5       │ 'password_hash' │ 'TEXT'    │
+│ 6       │ 'created_at'    │ 'TEXT'    │
+└─────────┴─────────────────┴───────────┘
+== Ligne brute de l'utilisateur 1 en base
+┌─────────┬────┬────────────┬───────────┬─────────────────────────────┬──────────────────┬───────────────────────────────────┬────────────────────────────┐
+│ (index) │ id │ first_name │ last_name │ email                       │ phone            │ password_hash                     │ created_at                 │
+├─────────┼────┼────────────┼───────────┼─────────────────────────────┼──────────────────┼───────────────────────────────────┼────────────────────────────┤
+│ 0       │ 1  │ 'Chloé'    │ 'Moreau'  │ 'chloe.moreau.1@exemple.fr' │ '06 92 72 77 72' │ 'scrypt$0db8e95e4366bfeab7f26ea…' │ '2025-07-05T00:00:00.000Z' │
+└─────────┴────┴────────────┴───────────┴─────────────────────────────┴──────────────────┴───────────────────────────────────┴────────────────────────────┘
+== Réponse de GET /users/1 → 200
+{
+  "id": 1,
+  "firstName": "Chloé",
+  "memberSince": "2025-07-05T00:00:00.000Z"
+}
+
+== Recherche de fuite dans chaque réponse
+┌─────────┬───────────────────────────────┬────────┬──────────┐
+│ (index) │ route                         │ statut │ fuite    │
+├─────────┼───────────────────────────────┼────────┼──────────┤
+│ 0       │ 'GET /users/1'                │ 200    │ 'aucune' │
+│ 1       │ 'GET /orders?limit=100'       │ 200    │ 'aucune' │
+│ 2       │ 'GET /orders/82'              │ 200    │ 'aucune' │
+│ 3       │ 'POST /restaurants/20/orders' │ 201    │ 'aucune' │
+│ 4       │ 'POST /orders/5001/payments'  │ 201    │ 'aucune' │
+│ 5       │ 'GET /users/999999'           │ 404    │ 'aucune' │
+│ 6       │ 'POST /restaurants/20/orders' │ 422    │ 'aucune' │
+└─────────┴───────────────────────────────┴────────┴──────────┘
+RÉSULTAT : aucune fuite

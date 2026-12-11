@@ -1,0 +1,51 @@
+== 1. Même panier SANS code promo (exactement le corps d'une appli d'avant l'étape 7)
+$ POST /restaurants/3/orders  {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}]}
+HTTP/1.1 201 Created
+Location: /v1/orders/5001
+{"id":5001,"userId":1,"restaurantId":3,"status":"pending","totalCents":2400,"createdAt":"2026-12-10T15:00:30.205Z","subtotalCents":2400,"discountCents":0,"promoCode":null,"items":[{"menuItemId":10,"name":"Menu du jour","quantity":2,"unitPriceCents":1000},{"menuItemId":11,"name":"Plat signature","quantity":1,"unitPriceCents":400}]}
+
+== 2. Même panier AVEC le code BIENVENUE10 (-10 %)
+$ POST /restaurants/3/orders  {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}],"promoCode":"BIENVENUE10"}
+HTTP/1.1 201 Created
+Location: /v1/orders/5002
+{"id":5002,"userId":1,"restaurantId":3,"status":"pending","totalCents":2160,"createdAt":"2026-12-10T15:00:30.223Z","subtotalCents":2400,"discountCents":240,"promoCode":"BIENVENUE10","items":[{"menuItemId":10,"name":"Menu du jour","quantity":2,"unitPriceCents":1000},{"menuItemId":11,"name":"Plat signature","quantity":1,"unitPriceCents":400}]}
+
+== 3. Même panier avec « miam5 » (-5,00 €, la casse est ignorée)
+$ POST /restaurants/3/orders  {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}],"promoCode":"miam5"}
+HTTP/1.1 201 Created
+Location: /v1/orders/5003
+{"id":5003,"userId":1,"restaurantId":3,"status":"pending","totalCents":1900,"createdAt":"2026-12-10T15:00:30.294Z","subtotalCents":2400,"discountCents":500,"promoCode":"MIAM5","items":[{"menuItemId":10,"name":"Menu du jour","quantity":2,"unitPriceCents":1000},{"menuItemId":11,"name":"Plat signature","quantity":1,"unitPriceCents":400}]}
+
+== 4. promoCode à null : comme sans code
+$ POST /restaurants/3/orders  {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}],"promoCode":null}
+HTTP/1.1 201 Created
+Location: /v1/orders/5004
+{"id":5004,"userId":1,"restaurantId":3,"status":"pending","totalCents":2400,"createdAt":"2026-12-10T15:00:30.306Z","subtotalCents":2400,"discountCents":0,"promoCode":null,"items":[{"menuItemId":10,"name":"Menu du jour","quantity":2,"unitPriceCents":1000},{"menuItemId":11,"name":"Plat signature","quantity":1,"unitPriceCents":400}]}
+
+== 5. Code inconnu : 422, rien n'est créé
+$ POST /restaurants/3/orders  {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}],"promoCode":"GRATUIT100"}
+HTTP/1.1 422 Unprocessable Entity
+{"type":"/errors/validation-error","title":"Données invalides","status":422,"detail":"Certains champs ne respectent pas le contrat. Corrigez-les puis renvoyez la requête.","instance":"/v1/restaurants/3/orders","errors":[{"field":"promoCode","message":"Le code promo « GRATUIT100 » n'existe pas."}]}
+
+== 6. Code expiré : 422
+$ POST /restaurants/3/orders  {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}],"promoCode":"NOEL2025"}
+HTTP/1.1 422 Unprocessable Entity
+{"type":"/errors/validation-error","title":"Données invalides","status":422,"detail":"Certains champs ne respectent pas le contrat. Corrigez-les puis renvoyez la requête.","instance":"/v1/restaurants/3/orders","errors":[{"field":"promoCode","message":"Le code promo « NOEL2025 » a expiré le 2025-12-31."}]}
+
+== 7. Code mal formé : 422
+$ POST /restaurants/3/orders  {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}],"promoCode":42}
+HTTP/1.1 422 Unprocessable Entity
+{"type":"/errors/validation-error","title":"Données invalides","status":422,"detail":"Certains champs ne respectent pas le contrat. Corrigez-les puis renvoyez la requête.","instance":"/v1/restaurants/3/orders","errors":[{"field":"promoCode","message":"Code promo : 1 à 32 lettres ou chiffres."}]}
+
+== 8. Paiement de la commande 5002 (BIENVENUE10) : le montant débité est le total remisé, une seule fois
+{"id":4225,"orderId":5002,"amountCents":2160,"status":"succeeded","createdAt":"2026-12-10T15:00:30.401Z"}
+
+== 9. Une ancienne commande (avant l'étape 7) : mêmes champs qu'avant, plus les 3 nouveaux
+{"id":1,"userId":244,"restaurantId":9,"status":"paid","totalCents":1000,"createdAt":"2026-01-15T21:34:00.000Z","subtotalCents":1000,"discountCents":0,"promoCode":null,"items":[{"menuItemId":49,"name":"Dessert","quantity":2,"unitPriceCents":500}]}
+
+== 10. Compatibilité : réponses AVANT l'étape 7 comparées aux réponses APRÈS (même base de départ)
+Chaque champ présent avant doit exister après, avec la même valeur.
+GET /orders/1 : aucun champ renommé, supprimé ni modifié | ajoutés : subtotalCents, discountCents, promoCode
+GET /orders?limit=2 : aucun champ renommé, supprimé ni modifié | ajoutés : subtotalCents, discountCents, promoCode
+POST création sans code : aucun champ renommé, supprimé ni modifié | ajoutés : subtotalCents, discountCents, promoCode
+POST panier vide (422) : aucun champ renommé, supprimé ni modifié

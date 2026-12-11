@@ -1,0 +1,74 @@
+################ ÉTAPE 2 — Des erreurs qui disent la vérité ################
+
+== Erreur 1 : une commande qui n'existe pas → 404
+$ curl http://127.0.0.1:3103/v1/orders/999999
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 999999 n'existe pas.",
+  "instance": "/v1/orders/999999"
+}
+
+== Erreur 2 : un panier vide → 422, avec le champ à corriger
+$ curl -X POST http://127.0.0.1:3103/v1/restaurants/3/orders -H Content-Type: application/json -d {"userId":1,"items":[]}
+HTTP/1.1 422 Unprocessable Entity
+Content-Type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/validation-error",
+  "title": "Données invalides",
+  "status": 422,
+  "detail": "Certains champs ne respectent pas le contrat. Corrigez-les puis renvoyez la requête.",
+  "instance": "/v1/restaurants/3/orders",
+  "errors": [
+    {
+      "field": "items",
+      "message": "Le panier est vide : ajoutez au moins un plat."
+    }
+  ]
+}
+
+== Erreur 3 : du JSON illisible → 400, jamais 500
+$ curl -X POST http://127.0.0.1:3103/v1/restaurants/3/orders -H Content-Type: application/json -d {"userId": 1, "items": [
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/bad-request",
+  "title": "Requête invalide",
+  "status": 400,
+  "detail": "Le corps de la requête n'est pas du JSON valide.",
+  "instance": "/v1/restaurants/3/orders"
+}
+
+== Bonus : identifiant mal formé → 400, route inconnue → 404
+$ curl http://127.0.0.1:3103/v1/orders/abc
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/bad-request",
+  "title": "Requête invalide",
+  "status": 400,
+  "detail": "Le paramètre « id » doit être un entier positif (reçu : « abc »).",
+  "instance": "/v1/orders/abc"
+}
+
+$ curl http://127.0.0.1:3103/v1/getOrders
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/route-not-found",
+  "title": "Route inconnue",
+  "status": 404,
+  "detail": "GET /v1/getOrders n'existe pas. Consultez le contrat (openapi.yaml).",
+  "instance": "/v1/getOrders"
+}
+
+== Même forme ? Clés de premier niveau de chaque erreur :
+404  type, title, status, detail, instance
+422  type, title, status, detail, instance, errors
+400  type, title, status, detail, instance
+400  type, title, status, detail, instance
+404  type, title, status, detail, instance
+

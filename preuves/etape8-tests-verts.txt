@@ -1,0 +1,24 @@
+$ npm test
+
+> miamzy-api@1.0.0 test
+> node --import tsx --test --test-reporter=spec "test/*.test.ts"
+
+✔ un paiement envoyé 3 fois avec la même clé ne débite qu'une fois, et les 3 réponses sont identiques (324.78771ms)
+✔ un paiement sans clé d'idempotence est refusé, et rien n'est débité (3.989912ms)
+✔ la liste plafonne à 100 éléments, lit seulement la page en base, et la page suivante ne répète rien (7.997291ms)
+✔ le profil et les commandes ne renvoient jamais l'e-mail, le téléphone ni le mot de passe haché (22.730834ms)
+✔ une commande ou un utilisateur inexistant renvoie 404 au format Problem Details (5.782341ms)
+✔ JSON illisible : 400 et jamais 500 ; panier vide : 422 qui désigne le champ à corriger (5.34695ms)
+✔ créer une commande renvoie 201 + Location, et le total vient du menu, pas du client (4.648059ms)
+✔ un code promo réduit le prix une seule fois, jusqu'au paiement ; sans code rien ne change (9.210933ms)
+✔ un livreur envoie sa position (201 puis 200), un client la lit, et seule la dernière est gardée (336.129088ms)
+✔ un téléphone qui envoie trop de positions reçoit des 429, sans écriture en base, et les autres livreurs passent (89.911685ms)
+✔ au-delà de la limite : 429 + Retry-After, sans toucher la base, et un autre client passe toujours (313.572663ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 607.444382

@@ -1,0 +1,130 @@
+################ ÉTAPE 1 — Les cinq routes qui marchent ################
+
+== Contenu de la base (au moins 20 restaurants et 5 000 commandes)
+users        300
+restaurants  20
+menu_items   113
+orders       5000
+
+== 1. Lister les commandes
+$ curl http://127.0.0.1:3103/v1/orders?limit=3
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+{
+  "data": [
+    {
+      "id": 1,
+      "userId": 244,
+      "restaurantId": 9,
+      "status": "paid",
+      "totalCents": 1000,
+      "createdAt": "2026-01-15T21:34:00.000Z",
+      "subtotalCents": 1000,
+      "discountCents": 0,
+      "promoCode": null
+    },
+    {
+      "id": 2,
+      "userId": 214,
+      "restaurantId": 13,
+      "status": "paid",
+      "totalCents": 1290,
+      "createdAt": "2026-04-26T15:47:00.000Z",
+      "subtotalCents": 1290,
+      "discountCents": 0,
+      "promoCode": null
+    },
+    {
+      "id": 3,
+      "userId": 229,
+      "restaurantId": 16,
+      "status": "paid",
+      "totalCents": 1790,
+      "createdAt": "2026-11-03T19:55:00.000Z",
+      "subtotalCents": 1790,
+      "discountCents": 0,
+      "promoCode": null
+    }
+  ],
+  "limit": 3,
+  "nextCursor": "Mw"
+}
+
+== 2. Consulter une commande
+$ curl http://127.0.0.1:3103/v1/orders/1
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+{
+  "id": 1,
+  "userId": 244,
+  "restaurantId": 9,
+  "status": "paid",
+  "totalCents": 1000,
+  "createdAt": "2026-01-15T21:34:00.000Z",
+  "subtotalCents": 1000,
+  "discountCents": 0,
+  "promoCode": null,
+  "items": [
+    {
+      "menuItemId": 49,
+      "name": "Dessert",
+      "quantity": 2,
+      "unitPriceCents": 500
+    }
+  ]
+}
+
+== 3. Créer une commande (201 Created + Location, pas un simple 200)
+$ curl -X POST http://127.0.0.1:3103/v1/restaurants/3/orders -H Content-Type: application/json -d {"userId":1,"items":[{"menuItemId":10,"quantity":2},{"menuItemId":11,"quantity":1}]}
+HTTP/1.1 201 Created
+Location: /v1/orders/5001
+Content-Type: application/json; charset=utf-8
+{
+  "id": 5001,
+  "userId": 1,
+  "restaurantId": 3,
+  "status": "pending",
+  "totalCents": 2400,
+  "createdAt": "2026-12-10T16:11:50.086Z",
+  "subtotalCents": 2400,
+  "discountCents": 0,
+  "promoCode": null,
+  "items": [
+    {
+      "menuItemId": 10,
+      "name": "Menu du jour",
+      "quantity": 2,
+      "unitPriceCents": 1000
+    },
+    {
+      "menuItemId": 11,
+      "name": "Plat signature",
+      "quantity": 1,
+      "unitPriceCents": 400
+    }
+  ]
+}
+
+== 4. Payer une commande
+$ curl -X POST http://127.0.0.1:3103/v1/orders/5001/payments -H Idempotency-Key: 38f7f3d8-852d-49c3-a78d-694062f7c534
+HTTP/1.1 201 Created
+Location: /v1/orders/5001/payments/4225
+Content-Type: application/json; charset=utf-8
+{
+  "id": 4225,
+  "orderId": 5001,
+  "amountCents": 2400,
+  "status": "succeeded",
+  "createdAt": "2026-12-10T16:11:50.158Z"
+}
+
+== 5. Profil d'un utilisateur
+$ curl http://127.0.0.1:3103/v1/users/1
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+{
+  "id": 1,
+  "firstName": "Chloé",
+  "memberSince": "2025-07-05T00:00:00.000Z"
+}
+

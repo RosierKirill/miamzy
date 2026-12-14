@@ -5,7 +5,7 @@
 - Consulter le profil d'un autre : même réponse
 - Payer la commande d'un autre : refusé
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.181Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:19.583Z
 
 Client A = utilisateur 4 (lucas.roux.4@exemple.fr), client B = utilisateur 5 (chloe.lefebvre.5@exemple.fr).
 Commande 144 : à A. Commande 639 : à B.
@@ -16,7 +16,7 @@ GET /v1/orders?limit=100 → 200, 18 commandes, userId présents : 4
 
 ### A lit SA commande
 > GET /v1/orders/144
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
@@ -41,7 +41,7 @@ GET /v1/orders?limit=100 → 200, 18 commandes, userId présents : 4
 
 ### A lit la commande de l'autre
 > GET /v1/orders/639
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {
@@ -54,7 +54,7 @@ GET /v1/orders?limit=100 → 200, 18 commandes, userId présents : 4
 
 ### A lit une commande inexistante
 > GET /v1/orders/999999
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {
@@ -67,7 +67,7 @@ GET /v1/orders?limit=100 → 200, 18 commandes, userId présents : 4
 
 ### A lit le profil de l'autre
 > GET /v1/users/5
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {
@@ -80,8 +80,8 @@ GET /v1/orders?limit=100 → 200, 18 commandes, userId présents : 4
 
 ### A paie la commande de l'autre
 > POST /v1/orders/639/payments
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
-> Idempotency-Key: 20c7ff67-57cb-4722-97d6-6f80212465ce
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
+> Idempotency-Key: b0931dec-e6ad-4e8d-8620-52b09cbcb839
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {
@@ -98,7 +98,7 @@ GET /v1/orders?limit=100 → 200, 35 commandes, userId présents : 5
 
 ### B lit SA commande
 > GET /v1/orders/639
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…2WFuCDNKM6b0
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
@@ -135,7 +135,7 @@ GET /v1/orders?limit=100 → 200, 35 commandes, userId présents : 5
 
 ### B lit la commande de l'autre
 > GET /v1/orders/144
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…2WFuCDNKM6b0
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {
@@ -148,7 +148,7 @@ GET /v1/orders?limit=100 → 200, 35 commandes, userId présents : 5
 
 ### B lit une commande inexistante
 > GET /v1/orders/999999
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…2WFuCDNKM6b0
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {
@@ -161,7 +161,7 @@ GET /v1/orders?limit=100 → 200, 35 commandes, userId présents : 5
 
 ### B lit le profil de l'autre
 > GET /v1/users/4
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…2WFuCDNKM6b0
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {
@@ -174,8 +174,8 @@ GET /v1/orders?limit=100 → 200, 35 commandes, userId présents : 5
 
 ### B paie la commande de l'autre
 > POST /v1/orders/144/payments
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
-> Idempotency-Key: 992bc160-191f-4089-a129-45f2aa7566ee
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…2WFuCDNKM6b0
+> Idempotency-Key: 26229ab7-142a-41c3-a36f-22f923dd000c
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
 {

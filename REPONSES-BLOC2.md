@@ -1,14 +1,19 @@
 # Études de cas, bloc 2 — Groupe : Rosier Kirill
 
-Les règles du cours utilisées ci-dessous :
-- **Authentifier n'est pas autoriser** : savoir QUI appelle ne dit pas ce qu'il a le droit de faire ;
-- **L'identité vient du jeton vérifié**, jamais de l'URL, du corps ou d'un champ envoyé par le client ;
-- **Vérifier, pas lire** : un jeton dont on ne contrôle pas la signature ne prouve rien ;
-- **Refus par défaut**, contrôle côté serveur : ce qui n'est pas explicitement permis est interdit ;
-- **Ne jamais faire confiance au client** : liste blanche des champs et des valeurs, calculs côté serveur ;
-- **Requêtes paramétrées** : une donnée reçue reste une donnée, jamais du code ;
-- **Aucun secret dans le code** ni dans les journaux ; un secret qui a fuité se remplace ;
-- **Moindre privilège** : un jeton limité à qui, à quoi, pour combien de temps ; limiter aussi le nombre d'essais.
+Les 8 règles du cours (« Les 8 règles d'une API sûre ») et la règle de base :
+
+| # | Règle | Notion | Le refus typique |
+|---|---|---|---|
+| 1 | **Connecté ne veut pas dire autorisé.** On vérifie le propriétaire à chaque requête. | Contrôle d'accès par objet (BOLA / IDOR, OWASP API1) | 404 |
+| 2 | **On ne laisse jamais essayer à l'infini.** On limite, on ajoute un second facteur, on surveille. | Authentification (OWASP API2) | 429 |
+| 3 | **Un jeton se vérifie à chaque requête.** La clé qui signe ne quitte jamais le serveur. | JWT (RFC 7519, RFC 8725) | 401 |
+| 4 | **On délègue un accès limité.** Jamais de mot de passe partagé, jamais de passe-partout. | OAuth 2, scopes | 403 |
+| 5 | **Le front affiche. L'API décide.** Une route sans règle est fermée. | Autorisation par fonction (BFLA, OWASP API5) | 403 |
+| 6 | **Le formulaire aide. L'API vérifie.** Les champs autorisés, et les valeurs autorisées. | Validation côté serveur (OWASP API3, mass assignment) | 422 |
+| 7 | **Une donnée reste une donnée. Jamais du code.** Requêtes préparées, toujours. | Injection | — |
+| 8 | **Un secret dans le code n'est plus un secret.** Hors du code, hors de Git, hors du front. | Gestion des secrets (OWASP API8) | — |
+
+Règle de base : **tout ce que le front cache, l'API doit le refuser.**
 
 ---
 
@@ -17,7 +22,7 @@ Les règles du cours utilisées ci-dessous :
 - **Le problème :** la route vérifie que le jeton est valide (Léa est *connectée*), puis renvoie n'importe quel bulletin dont on donne l'id. Elle ne vérifie jamais que le bulletin 2088 *appartient* à celle qui le demande. C'est une IDOR (Insecure Direct Object Reference), première faille du classement OWASP API (BOLA).
 - **Ce que l'attaquant peut faire, concrètement :** Léa remplace 2087 par 2088 dans l'URL et reçoit le bulletin d'un autre élève : notes, appréciations, absences, peut-être l'adresse des parents. Les id se suivent : une boucle `for id in 1..5000` avec son propre jeton récupère les bulletins de toute l'école. À 10 requêtes par seconde, 5 000 bulletins prennent **moins de 9 minutes** ; sans limite de débit, quelques secondes. N'importe quel élève connecté, pas besoin d'être un « hacker ».
 - **La route vérifie :** que l'appelant a un jeton valide, et que le bulletin existe. **Elle ne vérifie pas :** que `bulletin.eleveId` est celui du jeton (ou que l'appelant est un parent de cet élève, un professeur de sa classe, l'administration).
-- **La règle du cours :** authentifier n'est pas autoriser ; l'identité vient du jeton, pas de l'URL.
+- **La règle du cours :** **Règle 1 — Connecté ne veut pas dire autorisé.** On vérifie le propriétaire à chaque requête, et l'identité vient du jeton vérifié, jamais de l'URL. C'est l'incident 1 du cours (Hugo qui change 1042 en 1043 chez Tirelio).
 - **Notre correction :**
   ```js
   app.get('/v1/bulletins/:id', verifierJeton, async (req, res) => {
@@ -35,11 +40,11 @@ Les règles du cours utilisées ci-dessous :
 - **Le problème n° 1 :** aucune limite de tentatives. La route accepte un nombre illimité d'essais, à la vitesse de l'attaquant.
 - **Le problème n° 2 (les messages) :** les deux réponses sont différentes : `401 « Mot de passe incorrect pour ce compte »` contre `404 « Aucun compte avec cet e-mail »`. Le code **et** le message disent si le compte existe : c'est une **énumération de comptes**.
 - **Ce que l'attaquant apprend :** en envoyant n'importe quel mot de passe, il trie sa liste d'e-mails en « client de la boutique » / « pas client ». Il concentre ensuite ses 40 000 essais sur les seuls comptes réels, et peut envoyer à ces clients un hameçonnage crédible (« Votre commande Boutique… »). Savoir qu'une personne est cliente d'une boutique est déjà une fuite (une pharmacie, un site de rencontre…).
-- **La règle du cours :** limiter les tentatives ; un message d'erreur de connexion ne dit pas ce qui est faux.
+- **La règle du cours :** **Règle 2 — On ne laisse jamais essayer à l'infini.** On limite, on ajoute un second facteur, on surveille. Et un message de connexion ne dit pas ce qui est faux (« Identifiants incorrects » dans les deux cas).
 - **Trois protections :**
   1. **Compteur d'échecs par compte** : 5 échecs en 15 min = compte bloqué 15 min, même avec le bon mot de passe (sinon l'attaquant sait qu'il a trouvé). Arrête l'attaque ciblée même répartie sur 1 000 adresses IP.
   2. **Limite par adresse IP** (comme la limite de débit du bloc 1, mais sur les échecs) : 30 échecs = IP bloquée. Arrête le *password spraying* sur des milliers de comptes.
-  3. **Même réponse, même durée** que le compte existe ou non : même code 401, même message, et on calcule le hash même pour un e-mail inconnu (sinon la réponse rapide trahit le compte inexistant). En plus : mots de passe stockés avec une fonction lente (bcrypt, Argon2, scrypt), double authentification proposée, journal et alerte sur les pics d'échecs.
+  3. **Même réponse, même durée** que le compte existe ou non : même code 401, même message, et on calcule le hash même pour un e-mail inconnu (sinon la réponse rapide trahit le compte inexistant). En plus, les deux autres protections du cours : un **second facteur** (code d'une appli d'authentification : même avec le bon mot de passe, il manque quelque chose à l'attaquant) et la **surveillance** (journal des échecs, alerte quand ils s'enchaînent — 40 000 appels en une nuit auraient dû réveiller quelqu'un). Et des mots de passe hachés avec une fonction lente exprès (Argon2 ou bcrypt).
 - **La réponse HTTP une fois protégée :**
   - mauvais identifiants, compte existant ou non :
     ```
@@ -66,7 +71,7 @@ Les règles du cours utilisées ci-dessous :
   4. il remet le jeton modifié, avec l'ancienne signature (ou aucune), dans l'en-tête `Authorization` ;
   5. `utilisateurCourant()` renvoie `{ id: 318, role: "coach" }` : il voit les fiches des adhérents, modifie les plannings, etc. Il peut aussi changer `sub` pour devenir n'importe quel autre membre.
 - **Ce qui manque dans le jeton :** une **date d'expiration** (`exp`) — et ils ne sont « jamais renouvelés ». Un jeton volé (téléphone perdu, journal de serveur, Wi-Fi public, extension de navigateur) donne l'accès **pour toujours**, et on ne peut pas le couper sans changer la clé pour tout le monde.
-- **La règle du cours :** vérifier, pas lire.
+- **La règle du cours :** **Règle 3 — Un jeton se vérifie à chaque requête.** La clé qui signe ne quitte jamais le serveur. `decode` lit, `verify` vérifie.
 - **Ce que doit faire la fonction, dans l'ordre :**
   1. l'en-tête existe et a la forme `Bearer <jeton>`, sinon 401 ;
   2. **vérifier la signature** avec la clé secrète du serveur, en imposant l'algorithme attendu (`algorithms: ['HS256']`) : un jeton `alg: none` ou signé avec une autre clé est rejeté ;
@@ -82,7 +87,7 @@ Les règles du cours utilisées ci-dessous :
 - **À combien d'adhérents NutriApp a accès :** **12 000** — la clé d'API ouvre `/members/{id}/health-data` pour n'importe quel id, il suffit de les faire défiler (88, 89…). **À combien elle devrait avoir accès :** les **300** adhérents qui utilisent NutriApp, et qui ont accepté de partager leurs données avec elle.
 - **Qui a donné son accord :** personne. La salle a décidé seule de transmettre à un tiers des **données de santé** (poids, rythme cardiaque, blessures) de 12 000 personnes. Au regard du RGPD, c'est grave : les données de santé sont des **données sensibles (article 9)**, interdites de traitement sauf exception, ici le **consentement explicite** de chaque personne. 11 700 personnes n'utilisent même pas NutriApp. Il faut aussi un contrat de sous-traitance, le principe de **minimisation** (pas les blessures si l'appli n'en a pas besoin), et une analyse d'impact. Sanction possible de la CNIL jusqu'à 4 % du chiffre d'affaires.
 - **NutriApp est piratée, la clé fuit :** il faut **révoquer la clé immédiatement** (en émettre une nouvelle pour NutriApp), regarder les journaux pour savoir ce qui a été lu avec, **notifier la CNIL sous 72 h** et **informer les personnes** concernées (données de santé = risque élevé). Conséquence : comme il n'y a qu'**une** clé pour tous, la couper coupe le service pour les 300 utilisateurs légitimes, qui ne peuvent plus synchroniser jusqu'à la nouvelle clé. Et l'attaquant a pu lire les 12 000 dossiers, pas seulement 300.
-- **La règle du cours :** moindre privilège, jeton limité à qui, à quoi, pour combien de temps ; c'est l'utilisateur qui consent (OAuth 2).
+- **La règle du cours :** **Règle 4 — On délègue un accès limité.** Jamais de mot de passe partagé, jamais de passe-partout : un jeton limité à qui, à quoi, pour combien de temps, accordé par l'utilisateur lui-même (OAuth 2).
 - **Le fonctionnement qu'il aurait fallu (OAuth 2, « authorization code ») :**
   1. Dans NutriApp, l'adhérent clique « Connecter ma salle de sport » ;
   2. NutriApp l'envoie sur une page **de la salle** : « NutriApp souhaite lire votre poids et votre rythme cardiaque. Refuser / Autoriser » ; il se connecte **chez la salle** (NutriApp ne voit jamais son mot de passe) ;
@@ -97,7 +102,7 @@ Les règles du cours utilisées ci-dessous :
 - **La différence avec le cas 1 :** les deux sont des problèmes d'autorisation, mais pas au même niveau.
   - Cas 1 : contrôle **au niveau de l'objet** (BOLA) — la fonction « voir un bulletin » est permise à l'élève, mais pas *ce* bulletin-là.
   - Cas 5 : contrôle **au niveau de la fonction** (BFLA, OWASP API5) — la fonction « exporter les clients » elle-même est interdite à ce rôle, quel que soit l'objet.
-- **La règle du cours :** refus par défaut, contrôle côté serveur.
+- **La règle du cours :** **Règle 5 — Le front affiche. L'API décide.** Une route sans règle est fermée.
 - **Notre correction :**
   ```js
   const exiger = (...roles) => (req, res, next) =>
@@ -125,7 +130,7 @@ Les règles du cours utilisées ci-dessous :
   `...req.body` recopie **tout** le corps en base : c'est l'assignation de masse (*mass assignment*). Demain, `"userId"`, `"classe": "1"` ou `"rembourse": true` passeraient aussi.
 - **Pourquoi la liste déroulante n'a rien empêché :** elle n'existe que dans le navigateur. N'importe qui envoie la requête HTTP directement (curl, Postman, la console, un proxy comme Burp) avec le corps qu'il veut. La validation côté client sert le confort de l'utilisateur honnête ; la validation côté serveur sert la sécurité.
 - **Quels champs le client a le droit d'envoyer :** `trajet` (un id qui doit exister) et `tarif` (une valeur de la liste). **Calculés par le serveur :** `prix` (à partir du trajet et du tarif), `valide` (après paiement), `userId` (depuis le jeton), la date d'émission, le numéro de billet.
-- **La règle du cours :** ne jamais faire confiance au client ; deux listes blanches côté serveur, celle des champs et celle des valeurs.
+- **La règle du cours :** **Règle 6 — Le formulaire aide. L'API vérifie.** Les champs autorisés, et les valeurs autorisées : deux listes blanches côté serveur.
 - **Notre correction :**
   ```js
   const TARIFS = { plein: 1, jeune: 0.7, senior: 0.6 };      // la liste des valeurs, côté serveur
@@ -166,7 +171,7 @@ Les règles du cours utilisées ci-dessous :
   q = %' UNION SELECT id, nom, email, mot_de_passe, NULL FROM adherents --
   ```
   Les adhérents (noms, e-mails, hashs des mots de passe) s'affichent comme des « livres » dans les résultats. Selon les droits du compte de base : modifier ou supprimer des tables (`; DROP TABLE adherents --` si les requêtes multiples sont permises), lire des fichiers du serveur. Et la route est **publique** : pas besoin de compte. Le nombre de colonnes se devine en quelques essais (`ORDER BY 5`).
-- **La règle du cours :** requêtes paramétrées — la requête d'un côté, les données de l'autre.
+- **La règle du cours :** **Règle 7 — Une donnée reste une donnée. Jamais du code.** Requêtes préparées, toujours : la structure d'un côté, les valeurs de l'autre.
 - **Notre correction :**
   ```js
   app.get('/v1/livres', async (req, res) => {
@@ -183,7 +188,8 @@ Les règles du cours utilisées ci-dessous :
 
 - **La clé est-elle encore accessible :** **oui**. Git garde tout l'historique : `git show 7be0d13:config.js` (ce que montre l'énoncé) l'affiche, et n'importe qui peut cloner le dépôt public et lancer `git log -p`. Sur GitHub, le commit est consultable dans l'interface, et il a pu être cloné, forké, mis en cache. Des robots parcourent GitHub en continu à la recherche de clés (le préfixe `SG.` est celui de SendGrid) : une clé poussée publiquement est souvent exploitée **en quelques minutes**, pour envoyer du spam ou du hameçonnage au nom de la startup.
 - **Le second problème, indépendant de Git :** `DB_PASSWORD: "admin123"` est un **mot de passe faible**, dans le top des listes de mots de passe courants : trouvable par force brute en quelques secondes, même sans fuite. Et les secrets sont **écrits dans le code** (un fichier `config.js` versionné) au lieu de vivre dans l'environnement.
-- **La première chose à faire, avant de toucher au dépôt :** **révoquer la clé** chez SendGrid et en générer une nouvelle (et changer le mot de passe de la base, pour un mot de passe long et aléatoire). Un secret qui a fuité ne se cache pas : il se **remplace**. Ensuite : vérifier dans les journaux de SendGrid et de la base ce qui a été fait avec. Réécrire l'historique (`git filter-repo`, BFG) n'est qu'un nettoyage après coup : les copies déjà faites gardent la clé.
+- **La première chose à faire, avant de toucher au dépôt :** **révoquer la clé** chez SendGrid et en générer une nouvelle (et changer le mot de passe de la base, pour un mot de passe long et aléatoire). Un secret qui a fuité ne se cache pas : il se **remplace**. Ensuite : vérifier dans les journaux de SendGrid et de la base ce qui a été fait avec. Réécrire l'historique (`git filter-repo`, BFG) n'est qu'un nettoyage après coup : les copies déjà faites gardent la clé. Enfin, **prévenir** l'équipe, et les personnes concernées si des données sont sorties (obligation du RGPD).
+- **La règle du cours :** **Règle 8 — Un secret dans le code n'est plus un secret.** Hors du code, hors de Git, hors du front.
 - **Comment l'équipe aurait dû ranger ces deux valeurs :** dans des **variables d'environnement**, chargées depuis un fichier `.env` **ignoré par Git** (`.gitignore`), avec un `.env.example` versionné qui liste les noms sans les valeurs. En production : le gestionnaire de secrets de l'hébergeur (variables du service, Vault, AWS Secrets Manager…). Le code ne contient que `process.env.MAIL_API_KEY`. Et un garde-fou automatique : un scanner de secrets en pré-commit et dans la CI (gitleaks, GitHub secret scanning).
 
 ## Cas 9 — Neuf lignes, combien de failles ?
@@ -203,13 +209,13 @@ Les règles du cours utilisées ci-dessous :
 
 | # | Ligne | Faille | La règle du cours | Ce qu'un attaquant peut faire |
 |---|---|---|---|---|
-| 1 | 2 | `jwt.decode` **lit** le jeton sans vérifier la signature (ni l'expiration) | Vérifier, pas lire (cas 3) | Fabriquer un jeton à la main, sans clé, au nom de n'importe qui. En plus, `moi` n'est **jamais utilisé** pour décider : il n'y a de toute façon aucune authentification réelle ; un appel sans jeton passe aussi |
-| 2 | 5, 7 | L'utilisateur modifié est `req.body.id`, pas celui du jeton | L'identité vient du jeton ; authentifier ≠ autoriser (cas 1) | Envoyer `"id": 1` et modifier le compte de l'admin (son e-mail, puis « mot de passe oublié » = prise de contrôle). Ou `"id": "1 OR 1=1"` : modifier **tous** les comptes d'un coup |
-| 3 | 3-4 | `fields` est recopié tel quel : **n'importe quelle colonne** est modifiable | Liste blanche des champs, assignation de masse (cas 6) | `{"fields": {"role": "admin"}}` → devenir administrateur. Aussi `password_hash`, `email`, `credit`, `email_verified`… |
-| 4 | 4-5 | **Injection SQL** dans les noms ET les valeurs de `fields`, et dans `id` | Requêtes paramétrées (cas 7) | Valeur `x', role='admin` ; nom `role='admin' --` ; id `0 OR 1=1`. Avec la ligne 7 : `id = 0 UNION SELECT … FROM payments` pour lire n'importe quelle table |
-| 5 | 6 | La **clé de signature JWT écrite dans les journaux** (et le jeton complet de l'appelant) | Aucun secret dans les journaux (cas 8) | Quiconque lit les logs (prestataire, outil de log en SaaS, fuite d'un fichier, ancien employé) récupère la clé et **signe des jetons valides pour n'importe qui, avec n'importe quel rôle**. Il faut alors changer la clé, ce qui déconnecte tout le monde |
+| 1 | 2 | `jwt.decode` **lit** le jeton sans vérifier la signature (ni l'expiration) | Règle 3 — un jeton se vérifie à chaque requête (cas 3) | Fabriquer un jeton à la main, sans clé, au nom de n'importe qui. En plus, `moi` n'est **jamais utilisé** pour décider : il n'y a de toute façon aucune authentification réelle ; un appel sans jeton passe aussi |
+| 2 | 5, 7 | L'utilisateur modifié est `req.body.id`, pas celui du jeton | Règle 1 — connecté ne veut pas dire autorisé (cas 1) | Envoyer `"id": 1` et modifier le compte de l'admin (son e-mail, puis « mot de passe oublié » = prise de contrôle). Ou `"id": "1 OR 1=1"` : modifier **tous** les comptes d'un coup |
+| 3 | 3-4 | `fields` est recopié tel quel : **n'importe quelle colonne** est modifiable | Règle 6 — les champs autorisés, assignation de masse (cas 6) | `{"fields": {"role": "admin"}}` → devenir administrateur. Aussi `password_hash`, `email`, `credit`, `email_verified`… |
+| 4 | 4-5 | **Injection SQL** dans les noms ET les valeurs de `fields`, et dans `id` | Règle 7 — une donnée reste une donnée (cas 7) | Valeur `x', role='admin` ; nom `role='admin' --` ; id `0 OR 1=1`. Avec la ligne 7 : `id = 0 UNION SELECT … FROM payments` pour lire n'importe quelle table |
+| 5 | 6 | La **clé de signature JWT écrite dans les journaux** (et le jeton complet de l'appelant) | Règle 8 — un secret ne va ni dans le code ni dans les journaux (cas 8) | Quiconque lit les logs (prestataire, outil de log en SaaS, fuite d'un fichier, ancien employé) récupère la clé et **signe des jetons valides pour n'importe qui, avec n'importe quel rôle**. Il faut alors changer la clé, ce qui déconnecte tout le monde |
 | 6 | 7 | `SELECT *` renvoie **toute la ligne** : hash du mot de passe, rôle, e-mail, téléphone… | Ne renvoyer que le nécessaire, DTO en liste blanche (bloc 1, cas 5) | Combinée à la faille 2 : lire le hash et les données de n'importe quel compte (`"id": 1`, `"fields": {}`), puis casser le hash hors ligne |
-| 7 | 1 | Aucun contrôle de rôle ni limite de débit sur une route d'écriture | Refus par défaut, limiter les tentatives | Boucler sur tous les id pour modifier ou aspirer toute la table `users` |
+| 7 | 1 | Aucun contrôle de rôle ni limite de débit sur une route d'écriture | Règle 5 — une route sans règle est fermée ; règle 2 — limiter | Boucler sur tous les id pour modifier ou aspirer toute la table `users` |
 
 ### Les défauts vus au bloc 1
 

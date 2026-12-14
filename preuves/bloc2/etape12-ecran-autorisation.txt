@@ -4,7 +4,7 @@
 - Autoriser produit un jeton limité pour ce client
 - Une route permet au client de révoquer l'accès : le jeton est ensuite refusé
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:14.088Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:23.465Z
 
 ### 1. StatResto envoie le client sur la page d'autorisation
 > GET /v1/oauth/authorize?response_type=code&client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3
@@ -36,7 +36,7 @@ Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:14.088Z
 ### 2a. Le client clique « Refuser »
 > POST /v1/oauth/authorize
 > Content-Type: application/x-www-form-urlencoded
-> client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3&email=zoe.26f4406b%40exemple.fr&password=••••••••&decision=deny
+> client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3&email=zoe.ca8c697e%40exemple.fr&password=••••••••&decision=deny
 < HTTP/1.1 302
 < content-type: text/plain; charset=utf-8
 < location: http://localhost:4000/callback?error=access_denied&state=a1b2c3
@@ -45,15 +45,15 @@ Found. Redirecting to http://localhost:4000/callback?error=access_denied&state=a
 ### 2b. Le client clique « Autoriser »
 > POST /v1/oauth/authorize
 > Content-Type: application/x-www-form-urlencoded
-> client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3&email=zoe.26f4406b%40exemple.fr&password=••••••••&decision=allow
+> client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3&email=zoe.ca8c697e%40exemple.fr&password=••••••••&decision=allow
 < HTTP/1.1 302
 < content-type: text/plain; charset=utf-8
-< location: http://localhost:4000/callback?code=B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js&state=a1b2c3
-Found. Redirecting to http://localhost:4000/callback?code=B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js&state=a1b2c3
+< location: http://localhost:4000/callback?code=LRcQ7r4gWCweSKy5PKqT147tp6bTNFA1sy2JFfzn5SM&state=a1b2c3
+Found. Redirecting to http://localhost:4000/callback?code=LRcQ7r4gWCweSKy5PKqT147tp6bTNFA1sy2JFfzn5SM&state=a1b2c3
 
 ### 3a. Échange du code avec un faux secret
 > POST /v1/oauth/token
-> {"grant_type":"authorization_code","code":"B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js","client_id":"statresto","client_secret":"faux-secret","redirect_uri":"http://localhost:4000/callback"}
+> {"grant_type":"authorization_code","code":"LRcQ7r4gWCweSKy5PKqT147tp6bTNFA1sy2JFfzn5SM","client_id":"statresto","client_secret":"faux-secret","redirect_uri":"http://localhost:4000/callback"}
 < HTTP/1.1 401
 < content-type: application/problem+json; charset=utf-8
 {
@@ -67,11 +67,11 @@ Found. Redirecting to http://localhost:4000/callback?code=B0ekzW17IoPVUU_Tj2Z8gZ
 
 ### 3b. StatResto échange le code contre un jeton (avec son secret)
 > POST /v1/oauth/token
-> {"grant_type":"authorization_code","code":"B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js","client_id":"statresto","client_secret":"<secret StatResto>","redirect_uri":"http://localhost:4000/callback"}
+> {"grant_type":"authorization_code","code":"LRcQ7r4gWCweSKy5PKqT147tp6bTNFA1sy2JFfzn5SM","client_id":"statresto","client_secret":"<secret StatResto>","redirect_uri":"http://localhost:4000/callback"}
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec",
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5…flQUW6bHXA5E",
   "token_type": "Bearer",
   "expires_in": 2591999,
   "scope": "orders:read"
@@ -81,17 +81,17 @@ Jeton reçu, décodé :
 {
   "typ": "grant",
   "scope": "orders:read",
-  "sub": "grant:497ce95a-0238-48cb-808b-cf579d3fb544",
+  "sub": "grant:cafefddf-4f96-4d15-a36c-bac56df9ad12",
   "iss": "miamzy-api",
   "aud": "miamzy",
-  "iat": 1797236414,
-  "exp": 1799828414,
-  "jti": "497ce95a-0238-48cb-808b-cf579d3fb544"
+  "iat": 1797239603,
+  "exp": 1799831603,
+  "jti": "cafefddf-4f96-4d15-a36c-bac56df9ad12"
 }
 
 ### Zoé passe une commande
 > POST /v1/restaurants/3/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…SDdXp14kNyY0
 > {"items":[{"menuItemId":10,"quantity":1}]}
 < HTTP/1.1 201
 < content-type: application/json; charset=utf-8
@@ -102,7 +102,7 @@ Jeton reçu, décodé :
   "restaurantId": 3,
   "status": "pending",
   "totalCents": 1000,
-  "createdAt": "2026-12-14T08:20:14.283Z",
+  "createdAt": "2026-12-14T09:13:23.634Z",
   "subtotalCents": 1000,
   "discountCents": 0,
   "promoCode": null,
@@ -118,7 +118,7 @@ Jeton reçu, décodé :
 
 ### 4. StatResto lit les commandes de Zoé
 > GET /v1/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…flQUW6bHXA5E
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
@@ -130,7 +130,7 @@ Jeton reçu, décodé :
       "totalCents": 1000,
       "subtotalCents": 1000,
       "discountCents": 0,
-      "createdAt": "2026-12-14T08:20:14.283Z"
+      "createdAt": "2026-12-14T09:13:23.634Z"
     }
   ],
   "limit": 20,
@@ -139,7 +139,7 @@ Jeton reçu, décodé :
 
 ###    StatResto essaie de commander pour elle
 > POST /v1/restaurants/3/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…flQUW6bHXA5E
 > {"items":[{"menuItemId":10,"quantity":1}]}
 < HTTP/1.1 403
 < content-type: application/problem+json; charset=utf-8
@@ -153,29 +153,29 @@ Jeton reçu, décodé :
 
 ### 5. Zoé consulte ses accords
 > GET /v1/me/grants
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…SDdXp14kNyY0
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
   "data": [
     {
-      "id": "497ce95a-0238-48cb-808b-cf579d3fb544",
+      "id": "cafefddf-4f96-4d15-a36c-bac56df9ad12",
       "partnerName": "StatResto",
       "scope": "orders:read",
-      "createdAt": "2026-12-14T08:20:14.259Z",
-      "expiresAt": "2027-01-13T08:20:14.259Z"
+      "createdAt": "2026-12-14T09:13:23.603Z",
+      "expiresAt": "2027-01-13T09:13:23.603Z"
     }
   ]
 }
 
 ###    Zoé révoque l'accord
-> DELETE /v1/me/grants/497ce95a-0238-48cb-808b-cf579d3fb544
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+> DELETE /v1/me/grants/cafefddf-4f96-4d15-a36c-bac56df9ad12
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…SDdXp14kNyY0
 < HTTP/1.1 204
 
 ###    Le jeton de StatResto après révocation
 > GET /v1/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…flQUW6bHXA5E
 < HTTP/1.1 401
 < content-type: application/problem+json; charset=utf-8
 < www-authenticate: Bearer realm="miamzy", error="invalid_token"
@@ -189,7 +189,7 @@ Jeton reçu, décodé :
 
 ###    Le même code rejoué
 > POST /v1/oauth/token
-> {"grant_type":"authorization_code","code":"B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js","client_id":"statresto","client_secret":"<secret StatResto>","redirect_uri":"http://localhost:4000/callback"}
+> {"grant_type":"authorization_code","code":"LRcQ7r4gWCweSKy5PKqT147tp6bTNFA1sy2JFfzn5SM","client_id":"statresto","client_secret":"<secret StatResto>","redirect_uri":"http://localhost:4000/callback"}
 < HTTP/1.1 400
 < content-type: application/problem+json; charset=utf-8
 {

@@ -4,11 +4,11 @@
 - Appelée par un client : 403 ; sans jeton : 401
 - Un livreur peut passer une commande à « livrée », un client non
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.270Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:19.748Z
 
 ### Admin
 > GET /v1/admin/orders?limit=100
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…800Za-QYTbKc
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…FeLx43sL2-FM
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
@@ -55,7 +55,7 @@ Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.270Z
 
 ### Client
 > GET /v1/admin/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
 < HTTP/1.1 403
 < content-type: application/problem+json; charset=utf-8
 {
@@ -84,7 +84,7 @@ Commande 1 : payée, livrée par le livreur n° 1 (compte 302), passée par le c
 
 ### Le client propriétaire essaie
 > PATCH /v1/orders/1
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…dsMsaw8jnb3I
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…ULslyMCcpauU
 > {"status":"delivered"}
 < HTTP/1.1 403
 < content-type: application/problem+json; charset=utf-8
@@ -98,7 +98,7 @@ Commande 1 : payée, livrée par le livreur n° 1 (compte 302), passée par le c
 
 ### Un autre livreur (n° 2) essaie
 > PATCH /v1/orders/1
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…VskOp3qAK30Q
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…svuVmSlnn9YA
 > {"status":"delivered"}
 < HTTP/1.1 404
 < content-type: application/problem+json; charset=utf-8
@@ -112,7 +112,7 @@ Commande 1 : payée, livrée par le livreur n° 1 (compte 302), passée par le c
 
 ### Le livreur n° 1
 > PATCH /v1/orders/1
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…edXGnPWHvJbk
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…QYJVXGtmJHMU
 > {"status":"delivered"}
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8

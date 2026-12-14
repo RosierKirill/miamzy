@@ -5,26 +5,26 @@
 - Avec ce jeton, créer ou payer une commande : 403
 - Avec ce jeton, lire les commandes d'un autre restaurant : 403
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:14.023Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:23.387Z
 
 ### L'admin émet un jeton pour StatResto, restaurant 3
 > POST /v1/admin/partner-tokens
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…800Za-QYTbKc
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…FeLx43sL2-FM
 > {"partnerName":"StatResto","restaurantId":3}
 < HTTP/1.1 201
 < content-type: application/json; charset=utf-8
-< location: /v1/admin/partner-tokens/9648be92-9164-4319-877c-aa2ea1113f29
+< location: /v1/admin/partner-tokens/1143a98c-3923-4a31-8b98-4db311e1816f
 {
-  "id": "9648be92-9164-4319-877c-aa2ea1113f29",
+  "id": "1143a98c-3923-4a31-8b98-4db311e1816f",
   "kind": "partner",
   "partnerName": "StatResto",
   "restaurantId": 3,
   "userId": null,
   "scope": "orders:read",
-  "createdAt": "2026-12-14T08:20:14.032Z",
-  "expiresAt": "2027-01-13T08:20:14.032Z",
+  "createdAt": "2026-12-14T09:13:23.393Z",
+  "expiresAt": "2027-01-13T09:13:23.393Z",
   "revokedAt": null,
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5…Q90dkLp5J_C8",
   "tokenType": "Bearer"
 }
 
@@ -32,18 +32,18 @@ Ce que dit le jeton (décodé) :
 {
   "typ": "grant",
   "scope": "orders:read",
-  "sub": "grant:9648be92-9164-4319-877c-aa2ea1113f29",
+  "sub": "grant:1143a98c-3923-4a31-8b98-4db311e1816f",
   "iss": "miamzy-api",
   "aud": "miamzy",
-  "iat": 1797236414,
-  "exp": 1799828414,
-  "jti": "9648be92-9164-4319-877c-aa2ea1113f29"
+  "iat": 1797239603,
+  "exp": 1799831603,
+  "jti": "1143a98c-3923-4a31-8b98-4db311e1816f"
 }
 Le jeton ne porte que l'identifiant de l'accord (jti). Rôle, scope et restaurant sont relus en base à chaque appel.
 
 ### Lire les commandes du restaurant 3
 > GET /v1/restaurants/3/orders?limit=3
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…Q90dkLp5J_C8
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
@@ -82,7 +82,7 @@ Le jeton ne porte que l'identifiant de l'accord (jti). Rôle, scope et restauran
 
 ### Lire les commandes du restaurant 4
 > GET /v1/restaurants/4/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…Q90dkLp5J_C8
 < HTTP/1.1 403
 < content-type: application/problem+json; charset=utf-8
 {
@@ -95,7 +95,7 @@ Le jeton ne porte que l'identifiant de l'accord (jti). Rôle, scope et restauran
 
 ### Créer une commande
 > POST /v1/restaurants/3/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…Q90dkLp5J_C8
 > {"items":[{"menuItemId":10,"quantity":1}]}
 < HTTP/1.1 403
 < content-type: application/problem+json; charset=utf-8
@@ -109,8 +109,8 @@ Le jeton ne porte que l'identifiant de l'accord (jti). Rôle, scope et restauran
 
 ### Payer une commande du restaurant 3
 > POST /v1/orders/183/payments
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
-> Idempotency-Key: 3a6a49d0-3e9d-41e5-ad3d-865f98da255b
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…Q90dkLp5J_C8
+> Idempotency-Key: 2b966412-6566-42b2-942e-4e128ae41c93
 < HTTP/1.1 403
 < content-type: application/problem+json; charset=utf-8
 {
@@ -122,13 +122,13 @@ Le jeton ne porte que l'identifiant de l'accord (jti). Rôle, scope et restauran
 }
 
 ### L'admin révoque CE partenaire
-> DELETE /v1/admin/partner-tokens/9648be92-9164-4319-877c-aa2ea1113f29
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…800Za-QYTbKc
+> DELETE /v1/admin/partner-tokens/1143a98c-3923-4a31-8b98-4db311e1816f
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…FeLx43sL2-FM
 < HTTP/1.1 204
 
 ### Le même jeton après révocation
 > GET /v1/restaurants/3/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…Q90dkLp5J_C8
 < HTTP/1.1 401
 < content-type: application/problem+json; charset=utf-8
 < www-authenticate: Bearer realm="miamzy", error="invalid_token"

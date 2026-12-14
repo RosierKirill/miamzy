@@ -4,7 +4,7 @@
 - Pendant le blocage, même le bon mot de passe est refusé
 - Les échecs sont notés dans les journaux du serveur, sans le mot de passe tenté
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.318Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:19.845Z
 
 ### Essai 1 : « 123456 »
 > POST /v1/auth/login

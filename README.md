@@ -152,7 +152,7 @@ src/
   auth/
     guard.ts       authenticate, allow(rôles), secureRouter (rôles obligatoires)
     tokens.ts      signature et vérification des JWT (HS256 imposé), accords révocables
-    password.ts    scrypt, comparaison en temps constant
+    password.ts    Argon2id (hachage lent, sel par compte)
     loginLimiter.ts blocage après 5 échecs par compte / 30 par IP
     routes.ts      inscription, connexion, /me
   errors.ts        ApiError + gestionnaire unique (Problem Details)

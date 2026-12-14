@@ -5,11 +5,11 @@
 - Créer une commande en envoyant son propre prix : le prix envoyé est ignoré
 - Un statut de commande qui n'existe pas : 422
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.852Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:20.232Z
 
 ### 1. Profil : prénom + role admin + e-mail
 > PATCH /v1/me
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…SDdXp14kNyY0
 > {"firstName":"Zoé-Marie","role":"admin","email":"pirate@exemple.fr"}
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
@@ -17,16 +17,16 @@ Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.852Z
   "id": 332,
   "firstName": "Zoé-Marie",
   "lastName": "Martin",
-  "email": "zoe.26f4406b@exemple.fr",
+  "email": "zoe.ca8c697e@exemple.fr",
   "phone": "06 12 34 56 78",
   "role": "client",
-  "memberSince": "2026-12-14T08:20:08.394Z"
+  "memberSince": "2026-12-14T09:13:16.928Z"
 }
-   En base : {"first_name":"Zoé-Marie","role":"client","email":"zoe.26f4406b@exemple.fr"}
+   En base : {"first_name":"Zoé-Marie","role":"client","email":"zoe.ca8c697e@exemple.fr"}
 
 ### 2. Quantité négative
 > POST /v1/restaurants/3/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
 > {"items":[{"menuItemId":10,"quantity":-3}]}
 < HTTP/1.1 422
 < content-type: application/problem+json; charset=utf-8
@@ -47,7 +47,7 @@ Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.852Z
 
 ### 3. Prix envoyé par le client (totalCents: 1, unitPriceCents: 1, status: paid)
 > POST /v1/restaurants/3/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R_NvPRdIO6pg
 > {"items":[{"menuItemId":10,"quantity":2,"unitPriceCents":1}],"totalCents":1,"status":"paid"}
 < HTTP/1.1 201
 < content-type: application/json; charset=utf-8
@@ -58,7 +58,7 @@ Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.852Z
   "restaurantId": 3,
   "status": "pending",
   "totalCents": 2000,
-  "createdAt": "2026-12-14T08:20:11.876Z",
+  "createdAt": "2026-12-14T09:13:20.262Z",
   "subtotalCents": 2000,
   "discountCents": 0,
   "promoCode": null,
@@ -74,7 +74,7 @@ Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.852Z
 
 ### 4. Statut inexistant (livreur n° 1, sa commande)
 > PATCH /v1/orders/31
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…J8kKU4oaButg
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…tyiAiO6QWiVU
 > {"status":"rembourse"}
 < HTTP/1.1 422
 < content-type: application/problem+json; charset=utf-8

@@ -4,7 +4,7 @@
 - ?q=' OR '1'='1 renvoie 0 résultat, pas toute la table
 - Aucune requête du projet n'est construite en collant du texte reçu
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.889Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:20.278Z
 
 ### ?q=piz
 > GET /v1/restaurants?q=piz

@@ -89,7 +89,7 @@ publicOAuthRouter.get("/oauth/authorize", (req, res) => {
 });
 
 /* ---------- 3. Refuser ou Autoriser : POST /v1/oauth/authorize ---------- */
-publicOAuthRouter.post("/oauth/authorize", (req: Request, res) => {
+publicOAuthRouter.post("/oauth/authorize", async (req: Request, res) => {
   const b = (req.body ?? {}) as Record<string, unknown>;
   const client = checkClient(b.client_id, b.redirect_uri, b.scope);
   const fields = { client_id: client.client_id, redirect_uri: client.redirect_uri, scope: str(b.scope), state: str(b.state), email: str(b.email) };
@@ -108,7 +108,7 @@ publicOAuthRouter.post("/oauth/authorize", (req: Request, res) => {
   }
   const user = db.prepare("SELECT id, role, password_hash FROM users WHERE email = ?").get(email) as
     { id: number; role: string; password_hash: string } | undefined;
-  const ok = verifyPassword(str(b.password), user?.password_hash ?? DUMMY_HASH) && user !== undefined;
+  const ok = (await verifyPassword(str(b.password), user?.password_hash ?? await DUMMY_HASH)) && user !== undefined;
   if (!ok) {
     recordFailure(email, ip);
     return sendPage(res, client, 401, fields, "E-mail ou mot de passe incorrect.");

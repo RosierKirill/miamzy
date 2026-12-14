@@ -40,7 +40,7 @@ function checkProfileFields(b: Record<string, unknown>, errors: Errors, required
 
 /* ---------- Inscription : POST /v1/auth/register ---------- */
 // Liste blanche : on lit 5 champs nommés. « role », « id », « isAdmin »… sont ignorés : le rôle est TOUJOURS client.
-publicAuthRouter.post("/auth/register", (req, res) => {
+publicAuthRouter.post("/auth/register", async (req, res) => {
   const b = asObject(req.body);
   const errors: Errors = [];
   if (typeof b.email !== "string" || !EMAIL.test(b.email.trim())) errors.push({ field: "email", message: "Adresse e-mail valide obligatoire." });
@@ -57,10 +57,11 @@ publicAuthRouter.post("/auth/register", (req, res) => {
   }
 
   const role: UserRole = "client"; // jamais lu dans la requête
+  const passwordHash = await hashPassword(b.password as string);
   const { lastInsertRowid } = db.prepare(
     "INSERT INTO users (first_name, last_name, email, phone, password_hash, created_at, role) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run((b.firstName as string).trim(), (b.lastName as string).trim(), email, (b.phone as string).trim(),
-    hashPassword(b.password as string), new Date().toISOString(), role);
+    passwordHash, new Date().toISOString(), role);
 
   const account = db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM users WHERE id = ?`).get(lastInsertRowid) as AccountRow;
   res.status(201).location("/v1/me").json(toAccount(account));
@@ -83,7 +84,7 @@ publicAuthRouter.post("/auth/login", async (req, res) => {
   const user = db.prepare("SELECT id, role, courier_id, password_hash FROM users WHERE email = ?").get(email) as
     { id: number; role: UserRole; courier_id: number | null; password_hash: string } | undefined;
   // Même calcul, même durée, même réponse que le compte existe ou non
-  const ok = verifyPassword(b.password, user?.password_hash ?? DUMMY_HASH) && user !== undefined;
+  const ok = (await verifyPassword(b.password, user?.password_hash ?? await DUMMY_HASH)) && user !== undefined;
   if (!ok) {
     recordFailure(email, ip);
     res.set("WWW-Authenticate", `Bearer realm="miamzy"`);

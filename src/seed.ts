@@ -23,9 +23,10 @@ createSchema();
 db.exec("DELETE FROM oauth_codes; DELETE FROM grants; DELETE FROM oauth_clients; DELETE FROM courier_locations; DELETE FROM idempotency_keys; DELETE FROM payments; DELETE FROM order_items; DELETE FROM orders; DELETE FROM menu_items; DELETE FROM restaurants; DELETE FROM users; DELETE FROM couriers;");
 
 // Bloc 2, étape 9 : aucun mot de passe dans le code. Ils viennent de .env (voir .env.example).
-// Les comptes de démo partagent un même hash (un seul calcul : scrypt est lent exprès).
+// Les comptes de démo partagent un même hash (un seul calcul : Argon2id est lent exprès).
 // Les comptes créés par l'API (inscription) ont chacun leur propre sel.
-const sharedHash = hashPassword(config.demoPassword());
+const sharedHash = await hashPassword(config.demoPassword());
+const adminHash = await hashPassword(config.adminPassword());
 
 db.transaction(() => {
   const insUser = db.prepare("INSERT INTO users (id, first_name, last_name, email, phone, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
@@ -84,7 +85,7 @@ db.transaction(() => {
     "INSERT INTO users (id, first_name, last_name, email, phone, password_hash, created_at, role, courier_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   const createdAt = "2025-01-01T00:00:00.000Z";
   insAccount.run(NB_USERS + 1, "Admin", "Miamzy", "admin@miamzy.fr", "01 00 00 00 00",
-    hashPassword(config.adminPassword()), createdAt, "admin", null);
+    adminHash, createdAt, "admin", null);
   const couriers = db.prepare("SELECT id, first_name, phone FROM couriers ORDER BY id").all() as { id: number; first_name: string; phone: string }[];
   for (const c of couriers) {
     insAccount.run(NB_USERS + 1 + c.id, c.first_name, "Livreur", `livreur${c.id}@miamzy.fr`, c.phone, sharedHash, createdAt, "courier", c.id);

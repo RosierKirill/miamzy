@@ -69,7 +69,7 @@ say("", "## Comptes par rôle (table users)", "", ...table(api.db.prepare("SELEC
 say("", "## Capture de la table users (extrait : 2 clients, 1 livreur, l'admin)", "",
   ...table(api.db.prepare(`SELECT id, email, role, courier_id, substr(password_hash, 1, 52) || '…' AS password_hash FROM users
     WHERE id IN (4, 5, 301, 302) ORDER BY id`).all() as any));
-say("", "Format du hash : scrypt$N$r$p$sel$hash (N = 32768, sel aléatoire de 16 octets). Aucune colonne ne contient le mot de passe.");
+say("", "Format du hash : Argon2id, $argon2id$v=19$m=65536,t=3,p=4$<sel>$<hash> (64 Mo, 3 passes, sel aléatoire unique par compte). Aucune colonne ne contient le mot de passe.");
 const password = `Mot-de-passe-${randomBytes(4).toString("hex")}`;
 const email = `zoe.${randomUUID().slice(0, 8)}@exemple.fr`;
 const reg = await call("Inscription en envoyant role: admin, isAdmin: true et id: 1", "POST", "/auth/register", {
@@ -80,7 +80,7 @@ say("", "En base après l'inscription :", "", ...table([zoe]));
 const zoeToken = (await api.login(email, password)).json.accessToken;
 const me = await call("Mon compte (GET /v1/me)", "GET", "/me", { token: zoeToken });
 say("", `Le mot de passe « ${password} » apparaît-il dans une réponse ? inscription : ${reg.text.includes(password) ? "OUI" : "non"}, /me : ${me.text.includes(password) ? "OUI" : "non"}.`,
-  `Le hash apparaît-il dans une réponse ? ${reg.text.includes("scrypt") || me.text.includes("scrypt") ? "OUI" : "non"}.`);
+  `Le hash apparaît-il dans une réponse ? ${reg.text.includes("$argon2") || me.text.includes("$argon2") ? "OUI" : "non"}.`);
 save("etape01-comptes-et-roles.txt");
 
 /* =============== Étape 2 =============== */

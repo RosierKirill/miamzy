@@ -1,37 +1,37 @@
 npm notice run miamzy-api@1.0.0 test
 npm notice run node --import tsx --test --test-reporter=spec "test/*.test.ts"
-✔ un paiement envoyé 3 fois avec la même clé ne débite qu'une fois, et les 3 réponses sont identiques (1249.3012ms)
-✔ un paiement sans clé d'idempotence est refusé, et rien n'est débité (8.7837ms)
-✔ la liste plafonne à 100 éléments, lit seulement la page en base, et la page suivante ne répète rien (26.1917ms)
-✔ le profil et les commandes ne renvoient jamais l'e-mail, le téléphone ni le mot de passe haché (81.5339ms)
-✔ une commande ou un utilisateur inexistant renvoie 404 au format Problem Details (24.5094ms)
-✔ JSON illisible : 400 et jamais 500 ; panier vide : 422 qui désigne le champ à corriger (17.0468ms)
-✔ créer une commande renvoie 201 + Location, et le total vient du menu, pas du client (16.2094ms)
-✔ un code promo réduit le prix une seule fois, jusqu'au paiement ; sans code rien ne change (35.7365ms)
-✔ un livreur envoie sa position (201 puis 200), un client la lit, et seule la dernière est gardée (1228.7362ms)
-✔ un téléphone qui envoie trop de positions reçoit des 429, sans écriture en base, et les autres livreurs passent (156.01ms)
-✔ au-delà de la limite : 429 + Retry-After, sans toucher la base, et un autre client passe toujours (967.7729ms)
-✔ [étape 1] l'inscription crée toujours un client, même si on envoie role: admin ; le mot de passe n'est lisible nulle part (1266.5293ms)
+✔ un paiement envoyé 3 fois avec la même clé ne débite qu'une fois, et les 3 réponses sont identiques (1238.2573ms)
+✔ un paiement sans clé d'idempotence est refusé, et rien n'est débité (11.3327ms)
+✔ la liste plafonne à 100 éléments, lit seulement la page en base, et la page suivante ne répète rien (35.6091ms)
+✔ le profil et les commandes ne renvoient jamais l'e-mail, le téléphone ni le mot de passe haché (63.9854ms)
+✔ une commande ou un utilisateur inexistant renvoie 404 au format Problem Details (30.7493ms)
+✔ JSON illisible : 400 et jamais 500 ; panier vide : 422 qui désigne le champ à corriger (23.3324ms)
+✔ créer une commande renvoie 201 + Location, et le total vient du menu, pas du client (20.244ms)
+✔ un code promo réduit le prix une seule fois, jusqu'au paiement ; sans code rien ne change (44.2211ms)
+✔ un livreur envoie sa position (201 puis 200), un client la lit, et seule la dernière est gardée (1260.1922ms)
+✔ un téléphone qui envoie trop de positions reçoit des 429, sans écriture en base, et les autres livreurs passent (249.1323ms)
+✔ au-delà de la limite : 429 + Retry-After, sans toucher la base, et un autre client passe toujours (1210.0276ms)
+✔ [étape 1] l'inscription crée toujours un client, même si on envoie role: admin ; le mot de passe n'est lisible nulle part (1124.4626ms)
 [auth] échec de connexion compte=te***@exemple.fr ip=::ffff:127.0.0.1 échecs_compte=1 échecs_ip=1
 [auth] échec de connexion compte=in***@exemple.fr ip=::ffff:127.0.0.1 échecs_compte=1 échecs_ip=2
-✔ [étape 2] connexion : 200 + jeton de 15 min au plus ; mauvais identifiants : 401 avec le même message, compte existant ou non (428.8703ms)
-✔ [étape 2] sans jeton, toutes les routes du TP 1 répondent 401 (70.4785ms)
-✔ [étape 2] un jeton expiré : 401 (12.2218ms)
-✔ [étape 3] jeton au rôle modifié à la main, jeton sans signature, jeton signé avec une autre clé : 401 (27.9309ms)
-✔ [étape 4] un client ne voit, ne lit et ne paie que ses commandes : celles d'un autre répondent comme si elles n'existaient pas (62.2216ms)
-✔ [étape 4] une clé d'idempotence volée ne rejoue pas le reçu d'un autre client (23.2425ms)
-✔ [étape 5] la route admin : admin 200 (tous les clients), client 403, sans jeton 401 (28.273ms)
-✔ [étape 5] un livreur passe SA commande à « livrée » ; un client ne peut pas, un autre livreur non plus (26.6185ms)
-✔ [étape 5] refus par défaut : toute route de l'application est publique ET listée, ou protégée par un jeton ET une liste de rôles (2.6791ms)
-✔ [étape 6] après 5 échecs sur un compte : 429 + Retry-After, même avec le bon mot de passe ; le mot de passe tenté n'est jamais journalisé (858.8829ms)
-✔ [étape 7] role: admin dans le profil ignoré, quantité négative 422, prix envoyé ignoré, statut inconnu 422 (256.3754ms)
-✔ [étape 8] ?q=piz renvoie les pizzerias ; ?q=' OR '1'='1 renvoie 0 résultat ; aucun SQL construit avec du texte reçu (56.3734ms)
-✔ [étape 10] jeton partenaire : lit les commandes de SON restaurant (sans identité client), ne peut ni créer ni payer, ni lire un autre restaurant ; révocable (88.6054ms)
-[oauth] accord feb6c9af-bd36-4fd8-b52d-7eab21b20caf : utilisateur 337 → statresto (orders:read)
-[oauth] accord feb6c9af-bd36-4fd8-b52d-7eab21b20caf révoqué par l'utilisateur 337
+✔ [étape 2] connexion : 200 + jeton de 15 min au plus ; mauvais identifiants : 401 avec le même message, compte existant ou non (289.3765ms)
+✔ [étape 2] sans jeton, toutes les routes du TP 1 répondent 401 (79.6521ms)
+✔ [étape 2] un jeton expiré : 401 (15.8096ms)
+✔ [étape 3] jeton au rôle modifié à la main, jeton sans signature, jeton signé avec une autre clé : 401 (42.0451ms)
+✔ [étape 4] un client ne voit, ne lit et ne paie que ses commandes : celles d'un autre répondent comme si elles n'existaient pas (96.9892ms)
+✔ [étape 4] une clé d'idempotence volée ne rejoue pas le reçu d'un autre client (33.0423ms)
+✔ [étape 5] la route admin : admin 200 (tous les clients), client 403, sans jeton 401 (50.0475ms)
+✔ [étape 5] un livreur passe SA commande à « livrée » ; un client ne peut pas, un autre livreur non plus (47.2881ms)
+✔ [étape 5] refus par défaut : toute route de l'application est publique ET listée, ou protégée par un jeton ET une liste de rôles (2.1369ms)
+✔ [étape 6] après 5 échecs sur un compte : 429 + Retry-After, même avec le bon mot de passe ; le mot de passe tenté n'est jamais journalisé (564.7805ms)
+✔ [étape 7] role: admin dans le profil ignoré, quantité négative 422, prix envoyé ignoré, statut inconnu 422 (183.5864ms)
+✔ [étape 8] ?q=piz renvoie les pizzerias ; ?q=' OR '1'='1 renvoie 0 résultat ; aucun SQL construit avec du texte reçu (73.4636ms)
+✔ [étape 10] jeton partenaire : lit les commandes de SON restaurant (sans identité client), ne peut ni créer ni payer, ni lire un autre restaurant ; révocable (144.5908ms)
+[oauth] accord e306b4ca-95b6-4699-9335-7b2156fd7c2a : utilisateur 337 → statresto (orders:read)
+[oauth] accord e306b4ca-95b6-4699-9335-7b2156fd7c2a révoqué par l'utilisateur 337
 ▶ [étape 12] écran d'autorisation
-  ✔ Refuser / Autoriser → jeton limité à CE client → révocation par le client (428.1767ms)
-✔ [étape 12] écran d'autorisation (428.5666ms)
+  ✔ Refuser / Autoriser → jeton limité à CE client → révocation par le client (427.3045ms)
+✔ [étape 12] écran d'autorisation (428.1667ms)
 ℹ tests 26
 ℹ suites 1
 ℹ pass 26
@@ -39,4 +39,4 @@ npm notice run node --import tsx --test --test-reporter=spec "test/*.test.ts"
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 4188.4583
+ℹ duration_ms 3924.8558

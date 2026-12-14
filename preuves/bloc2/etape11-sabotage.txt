@@ -4,7 +4,7 @@
    ✖ ROUGE : une commande ou un utilisateur inexistant renvoie 404 au format Problem Details
    ✖ ROUGE : [étape 4] un client ne voit, ne lit et ne paie que ses commandes : celles d'un autre répondent comme si elles n'existaient pas
    raison : Error: Cannot read properties of undefined (reading 'id')
-    at toOrderSummary (C:\Users\KIRILL~1.ROS\AppData\Local\Temp\miamzy-sabotage-myIHxm\src\dto.ts:25:9
+    at toOrderSummary (C:\Users\KIRILL~1.ROS\AppData\Local\Temp\miamzy-sabotage-Y3istq\src\dto.ts:25:9
 
 == Sabotage « idempotence » : le middleware Idempotency-Key est retiré de la route de paiement
    (src/routes.ts)
@@ -137,7 +137,7 @@
    (src/routes.ts)
    ✖ ROUGE : [étape 10] jeton partenaire : lit les commandes de SON restaurant (sans identité client), ne peut ni créer ni payer, ni lire un autre restaurant ; révocable
    raison : Error: NOT NULL constraint failed: orders.user_id
-    at <anonymous> (C:\Users\KIRILL~1.ROS\AppData\Local\Temp\miamzy-sabotage-WaiZJY\src\routes.ts:180:7)
+    at <anonymous> (C:\Users\KIRILL~1.ROS\AppData\Local\Temp\miamzy-sabotage-2SXbEJ\src\routes.ts:180:7)
 
 == Sabotage « autre-restaurant » : étape 10 : le partenaire lit les commandes de n'importe quel restaurant
    (src/restaurants.ts)

@@ -48,14 +48,14 @@ test("[étape 1] l'inscription crée toujours un client, même si on envoie role
 
   const row = api.db.prepare("SELECT role, password_hash FROM users WHERE email = ?").get(email) as { role: string; password_hash: string };
   assert.equal(row.role, "client");
-  assert.match(row.password_hash, /^scrypt\$32768\$8\$1\$/, "haché avec scrypt, paramètres stockés");
+  assert.match(row.password_hash, /^\$argon2id\$v=19\$m=65536,t=3,p=4\$/, "haché avec Argon2id, sel et paramètres stockés");
   assert.ok(!row.password_hash.includes(password), "pas de mot de passe en clair en base");
 
   const token = (await api.login(email, password)).json.accessToken;
   const me = await api.request("GET", "/me", { token });
   for (const r of [res, me]) {
     assert.ok(!r.text.includes(password), "le mot de passe ne sort dans aucune réponse");
-    assert.ok(!r.text.includes("scrypt"), "le hash non plus");
+    assert.ok(!r.text.includes("$argon2"), "le hash non plus");
     assert.ok(!("password" in r.json) && !("passwordHash" in r.json));
   }
   // Le jeu de données contient au moins 2 clients, 1 livreur, 1 admin

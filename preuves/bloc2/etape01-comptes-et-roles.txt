@@ -5,7 +5,7 @@
 - Le mot de passe n'apparaît dans aucune réponse de l'API
 - Le jeu de données contient au moins 2 clients, 1 livreur, 1 admin
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:08.266Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:16.812Z
 
 ## Comptes par rôle (table users)
 
@@ -19,16 +19,16 @@ courier | 30
 
 id  | email                       | role    | courier_id | password_hash                                        
 ----+-----------------------------+---------+------------+------------------------------------------------------
-4   | lucas.roux.4@exemple.fr     | client  | NULL       | scrypt$32768$8$1$x5A4vgkIn8tkkRd9QUL6Vw==$enPnsDp5u/…
-5   | chloe.lefebvre.5@exemple.fr | client  | NULL       | scrypt$32768$8$1$x5A4vgkIn8tkkRd9QUL6Vw==$enPnsDp5u/…
-301 | admin@miamzy.fr             | admin   | NULL       | scrypt$32768$8$1$Zly+9i7LOQaV4oK+JAxb1Q==$V+R3ooabNg…
-302 | livreur1@miamzy.fr          | courier | 1          | scrypt$32768$8$1$x5A4vgkIn8tkkRd9QUL6Vw==$enPnsDp5u/…
+4   | lucas.roux.4@exemple.fr     | client  | NULL       | $argon2id$v=19$m=65536,t=3,p=4$N1HlUhacFOFeo9UeH6AdS…
+5   | chloe.lefebvre.5@exemple.fr | client  | NULL       | $argon2id$v=19$m=65536,t=3,p=4$N1HlUhacFOFeo9UeH6AdS…
+301 | admin@miamzy.fr             | admin   | NULL       | $argon2id$v=19$m=65536,t=3,p=4$QXNClUfJAn5Ms1b6VijjE…
+302 | livreur1@miamzy.fr          | courier | 1          | $argon2id$v=19$m=65536,t=3,p=4$N1HlUhacFOFeo9UeH6AdS…
 
-Format du hash : scrypt$N$r$p$sel$hash (N = 32768, sel aléatoire de 16 octets). Aucune colonne ne contient le mot de passe.
+Format du hash : Argon2id, $argon2id$v=19$m=65536,t=3,p=4$<sel>$<hash> (64 Mo, 3 passes, sel aléatoire unique par compte). Aucune colonne ne contient le mot de passe.
 
 ### Inscription en envoyant role: admin, isAdmin: true et id: 1
 > POST /v1/auth/register
-> {"email":"zoe.26f4406b@exemple.fr","password":"Mot-de-passe-ed90d395","firstName":"Zoé","lastName":"Martin","phone":"06 12 34 56 78","role":"admin","isAdmin":true,"id":1}
+> {"email":"zoe.ca8c697e@exemple.fr","password":"Mot-de-passe-ee9a7a5b","firstName":"Zoé","lastName":"Martin","phone":"06 12 34 56 78","role":"admin","isAdmin":true,"id":1}
 < HTTP/1.1 201
 < content-type: application/json; charset=utf-8
 < location: /v1/me
@@ -36,32 +36,32 @@ Format du hash : scrypt$N$r$p$sel$hash (N = 32768, sel aléatoire de 16 octets).
   "id": 332,
   "firstName": "Zoé",
   "lastName": "Martin",
-  "email": "zoe.26f4406b@exemple.fr",
+  "email": "zoe.ca8c697e@exemple.fr",
   "phone": "06 12 34 56 78",
   "role": "client",
-  "memberSince": "2026-12-14T08:20:08.394Z"
+  "memberSince": "2026-12-14T09:13:16.928Z"
 }
 
 En base après l'inscription :
 
 id  | email                   | role   | password_hash                                        
 ----+-------------------------+--------+------------------------------------------------------
-332 | zoe.26f4406b@exemple.fr | client | scrypt$32768$8$1$8MnJVo33U5DKhA/BWHc3GA==$TMzcTpKgY2…
+332 | zoe.ca8c697e@exemple.fr | client | $argon2id$v=19$m=65536,t=3,p=4$l1tSnSZ2cpYWHLgyGPB4R…
 
 ### Mon compte (GET /v1/me)
 > GET /v1/me
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…SDdXp14kNyY0
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
   "id": 332,
   "firstName": "Zoé",
   "lastName": "Martin",
-  "email": "zoe.26f4406b@exemple.fr",
+  "email": "zoe.ca8c697e@exemple.fr",
   "phone": "06 12 34 56 78",
   "role": "client",
-  "memberSince": "2026-12-14T08:20:08.394Z"
+  "memberSince": "2026-12-14T09:13:16.928Z"
 }
 
-Le mot de passe « Mot-de-passe-ed90d395 » apparaît-il dans une réponse ? inscription : non, /me : non.
+Le mot de passe « Mot-de-passe-ee9a7a5b » apparaît-il dans une réponse ? inscription : non, /me : non.
 Le hash apparaît-il dans une réponse ? non.

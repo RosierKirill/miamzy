@@ -5,7 +5,7 @@
 - Toutes les routes du TP 1 répondent 401 sans jeton
 - Un jeton expiré : 401
 
-Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:08.524Z
+Généré par `npm run preuves:bloc2` le 2026-12-14T09:13:17.024Z
 
 ### Connexion, bons identifiants
 > POST /v1/auth/login
@@ -13,7 +13,7 @@ Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:08.524Z
 < HTTP/1.1 200
 < content-type: application/json; charset=utf-8
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5…ot8-5QWx7rkM",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5…_fzkIgIm-s2w",
   "tokenType": "Bearer",
   "expiresIn": 900
 }
@@ -26,9 +26,9 @@ Contenu du jeton, une fois décodé :
   "sub": "4",
   "iss": "miamzy-api",
   "aud": "miamzy",
-  "iat": 1797236408,
-  "exp": 1797237308,
-  "jti": "4015b2b2-9058-4683-877a-b47d526898e5"
+  "iat": 1797239597,
+  "exp": 1797240497,
+  "jti": "7e5de134-9723-4abb-8b6a-b62fdeb7e4a2"
 }
 Durée de vie : exp - iat = 900 s (≤ 900 s = 15 min). Ni e-mail, ni nom, ni mot de passe.
 
@@ -88,7 +88,7 @@ JWT_TTL_SECONDS=1, connexion, puis attente de 2 s :
 
 ### Appel avec le jeton expiré
 > GET /v1/orders
-> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…lAd4EweRnJ2w
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…1HNxzpu3pPgw
 < HTTP/1.1 401
 < content-type: application/problem+json; charset=utf-8
 < www-authenticate: Bearer realm="miamzy", error="invalid_token"

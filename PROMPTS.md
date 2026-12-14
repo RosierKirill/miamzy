@@ -52,11 +52,11 @@ Partie 1 (études de cas) : rédigée dans `REPONSES-BLOC2.md`. Partie 2 : je d�
 
 ## Étape 1 — Comptes et rôles
 
-> Ajoute des comptes à l'API : rôles `client`, `courier`, `admin` dans `users.role` (migration additive, rien de renommé), et `users.courier_id` pour relier un compte à sa fiche livreur. Mots de passe hachés avec scrypt de `node:crypto` (N = 2^15, sel aléatoire par mot de passe, paramètres stockés dans le hash), comparaison en temps constant. `POST /v1/auth/register` lit seulement email, password, firstName, lastName, phone et crée TOUJOURS un client. Aucune route ne crée d'admin : le seed crée 1 admin et 1 compte par livreur.
+> Ajoute des comptes à l'API : rôles `client`, `courier`, `admin` dans `users.role` (migration additive, rien de renommé), et `users.courier_id` pour relier un compte à sa fiche livreur. Mots de passe hachés avec Argon2id (bibliothèque `argon2`, 64 Mo, 3 passes, sel unique par compte), comme le recommande le cours. `POST /v1/auth/register` lit seulement email, password, firstName, lastName, phone et crée TOUJOURS un client. Aucune route ne crée d'admin : le seed crée 1 admin et 1 compte par livreur.
 
 ## Étape 2 — Connexion et jeton
 
-> `POST /v1/auth/login` avec la bibliothèque `jose` : jeton HS256, 15 min au plus (`JWT_TTL_SECONDS`, plafonné à 900), contenu minimal (sub, role, typ, iss, aud, iat, exp, jti ; cid pour un livreur). Mauvais identifiants : 401 avec le même message et la même durée que le compte existe ou non (scrypt sur un hash factice). Monte un middleware `authenticate` sur tout /v1 après les routes publiques. Jeton expiré : 401 `token-expired`.
+> `POST /v1/auth/login` avec la bibliothèque `jose` : jeton HS256, 15 min au plus (`JWT_TTL_SECONDS`, plafonné à 900), contenu minimal (sub, role, typ, iss, aud, iat, exp, jti ; cid pour un livreur). Mauvais identifiants : 401 avec le même message et la même durée que le compte existe ou non (Argon2id sur un hash factice). Monte un middleware `authenticate` sur tout /v1 après les routes publiques. Jeton expiré : 401 `token-expired`.
 
 ## Étape 3 — Jeton infalsifiable
 

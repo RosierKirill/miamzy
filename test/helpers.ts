@@ -19,7 +19,7 @@ export const TEST_SECRETS = {
  * (comportement par défaut de node --test), donc chacun a sa propre base et ses propres compteurs.
  *
  * Bloc 2 : les comptes viennent du seed (clients 1 à 300, admin 301, livreurs 302 à 331).
- * Deux façons d'obtenir un jeton : `login()` (le vrai parcours, avec scrypt) ou `tokenFor()`
+ * Deux façons d'obtenir un jeton : `login()` (le vrai parcours, avec Argon2id) ou `tokenFor()`
  * (signé directement avec la clé de test : rapide, et ne consomme pas la limite de débit).
  */
 export async function startApi(env: Record<string, string> = {}) {

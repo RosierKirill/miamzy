@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoriser StatResto — Miamzy</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f3ee; color: #222; margin: 0; padding: 16px; }
+  main { max-width: 420px; margin: 40px auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px #0001; }
+  h1 { font-size: 1.25rem; margin-top: 0; } label { display: block; margin-top: 12px; font-size: .9rem; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; border: 1px solid #bbb; border-radius: 6px; }
+  .actions { display: flex; gap: 8px; margin-top: 20px; } button { flex: 1; padding: 10px; border-radius: 6px; border: 0; font-size: 1rem; cursor: pointer; }
+  .deny { background: #e5e5e5; } .allow { background: #d9480f; color: #fff; } .err { color: #b00020; } small { color: #555; }
+</style></head>
+<body><main>
+  <h1>StatResto souhaite lire vos commandes (restaurant, montant, date)</h1>
+  <p><small>StatResto pourra seulement <strong>lire</strong> vos commandes. Il ne pourra ni commander, ni payer, ni voir votre e-mail ou votre téléphone. Vous pourrez retirer cet accès à tout moment.</small></p>
+  
+  <form method="post" action="/v1/oauth/authorize">
+    <input type="hidden" name="client_id" value="statresto">
+    <input type="hidden" name="redirect_uri" value="http://localhost:4000/callback">
+    <input type="hidden" name="scope" value="orders:read">
+    <input type="hidden" name="state" value="a1b2c3">
+    <label>E-mail Miamzy <input type="email" name="email" autocomplete="username" value=""></label>
+    <label>Mot de passe <input type="password" name="password" autocomplete="current-password"></label>
+    <div class="actions">
+      <button class="deny" type="submit" name="decision" value="deny">Refuser</button>
+      <button class="allow" type="submit" name="decision" value="allow">Autoriser</button>
+    </div>
+  </form>
+</main></body></html>

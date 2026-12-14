@@ -1,0 +1,101 @@
+# Étape 2 — Une connexion qui rend un jeton
+
+- Bons identifiants : 200 et un jeton signé, valable 15 minutes au plus
+- Mauvais identifiants : 401, avec le même message que le compte existe ou non
+- Toutes les routes du TP 1 répondent 401 sans jeton
+- Un jeton expiré : 401
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:08.524Z
+
+### Connexion, bons identifiants
+> POST /v1/auth/login
+> {"email":"lucas.roux.4@exemple.fr","password":"<mot de passe de démo>"}
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5…ot8-5QWx7rkM",
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+
+Contenu du jeton, une fois décodé :
+{"alg":"HS256","typ":"JWT"}
+{
+  "typ": "user",
+  "role": "client",
+  "sub": "4",
+  "iss": "miamzy-api",
+  "aud": "miamzy",
+  "iat": 1797236408,
+  "exp": 1797237308,
+  "jti": "4015b2b2-9058-4683-877a-b47d526898e5"
+}
+Durée de vie : exp - iat = 900 s (≤ 900 s = 15 min). Ni e-mail, ni nom, ni mot de passe.
+
+### Mauvais mot de passe, compte existant
+> POST /v1/auth/login
+> {"email":"chloe.lefebvre.5@exemple.fr","password":"azerty"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/invalid-credentials",
+  "title": "Identifiants incorrects",
+  "status": 401,
+  "detail": "E-mail ou mot de passe incorrect.",
+  "instance": "/v1/auth/login"
+}
+
+### Compte inexistant
+> POST /v1/auth/login
+> {"email":"inconnu@mail.fr","password":"azerty"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/invalid-credentials",
+  "title": "Identifiants incorrects",
+  "status": 401,
+  "detail": "E-mail ou mot de passe incorrect.",
+  "instance": "/v1/auth/login"
+}
+
+→ Même code, même message : l'attaquant ne sait pas si le compte existe (cas 2).
+
+## Les routes du TP 1 sans jeton
+GET  /v1/orders                  → 401 /errors/unauthenticated
+GET  /v1/orders/1                → 401 /errors/unauthenticated
+POST /v1/restaurants/3/orders    → 401 /errors/unauthenticated
+POST /v1/orders/1/payments       → 401 /errors/unauthenticated
+GET  /v1/users/1                 → 401 /errors/unauthenticated
+
+### Détail d'un appel sans jeton
+> GET /v1/orders
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/unauthenticated",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Cette route exige un jeton. Connectez-vous (POST /v1/auth/login), puis envoyez l'en-tête « Authorization: Bearer <jeton> ».",
+  "instance": "/v1/orders"
+}
+
+## Jeton expiré
+
+JWT_TTL_SECONDS=1, connexion, puis attente de 2 s :
+
+### Appel avec le jeton expiré
+> GET /v1/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…lAd4EweRnJ2w
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy", error="invalid_token"
+{
+  "type": "/errors/token-expired",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Votre jeton a expiré. Reconnectez-vous (POST /v1/auth/login) pour en obtenir un nouveau.",
+  "instance": "/v1/orders"
+}

@@ -1,0 +1,133 @@
+# Étape 5 — Des routes réservées (cas 5)
+
+- Une route admin liste toutes les commandes de tous les clients
+- Appelée par un client : 403 ; sans jeton : 401
+- Un livreur peut passer une commande à « livrée », un client non
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.270Z
+
+### Admin
+> GET /v1/admin/orders?limit=100
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…800Za-QYTbKc
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "data": [
+    {
+      "id": 1,
+      "userId": 244,
+      "restaurantId": 9,
+      "status": "paid",
+      "totalCents": 1000,
+      "createdAt": "2026-01-15T21:34:00.000Z",
+      "subtotalCents": 1000,
+      "discountCents": 0,
+      "promoCode": null
+    },
+    {
+      "id": 2,
+      "userId": 214,
+      "restaurantId": 13,
+      "status": "paid",
+      "totalCents": 1290,
+      "createdAt": "2026-04-26T15:47:00.000Z",
+      "subtotalCents": 1290,
+      "discountCents": 0,
+      "promoCode": null
+    },
+    {
+      "id": 3,
+      "userId": 229,
+      "restaurantId": 16,
+      "status": "paid",
+      "totalCents": 1790,
+      "createdAt": "2026-11-03T19:55:00.000Z",
+      "subtotalCents": 1790,
+      "discountCents": 0,
+      "promoCode": null
+    },
+    "… 97 de plus"
+  ],
+  "limit": 100,
+  "nextCursor": "MTAw"
+}
+(100 commandes de 78 clients différents sur cette page)
+
+### Client
+> GET /v1/admin/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+< HTTP/1.1 403
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/forbidden",
+  "title": "Action interdite",
+  "status": 403,
+  "detail": "Votre rôle (client) ne permet pas cette action. Rôles autorisés : admin.",
+  "instance": "/v1/admin/orders"
+}
+
+### Sans jeton
+> GET /v1/admin/orders
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/unauthenticated",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Cette route exige un jeton. Connectez-vous (POST /v1/auth/login), puis envoyez l'en-tête « Authorization: Bearer <jeton> ».",
+  "instance": "/v1/admin/orders"
+}
+
+## Passer une commande à « livrée »
+Commande 1 : payée, livrée par le livreur n° 1 (compte 302), passée par le client 244.
+
+### Le client propriétaire essaie
+> PATCH /v1/orders/1
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…dsMsaw8jnb3I
+> {"status":"delivered"}
+< HTTP/1.1 403
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/forbidden",
+  "title": "Action interdite",
+  "status": 403,
+  "detail": "Votre rôle (client) ne permet pas cette action. Rôles autorisés : courier, admin.",
+  "instance": "/v1/orders/1"
+}
+
+### Un autre livreur (n° 2) essaie
+> PATCH /v1/orders/1
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…VskOp3qAK30Q
+> {"status":"delivered"}
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 1 n'existe pas.",
+  "instance": "/v1/orders/1"
+}
+
+### Le livreur n° 1
+> PATCH /v1/orders/1
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…edXGnPWHvJbk
+> {"status":"delivered"}
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "id": 1,
+  "userId": 244,
+  "restaurantId": 9,
+  "status": "delivered",
+  "totalCents": 1000,
+  "createdAt": "2026-01-15T21:34:00.000Z",
+  "subtotalCents": 1000,
+  "discountCents": 0,
+  "promoCode": null
+}
+
+Refus par défaut : src/app.ts monte `authenticate` sur tout /v1 après les 6 routes publiques, et chaque route
+protégée est déclarée par secureRouter() avec sa liste de rôles (obligatoire). Un test parcourt toutes les routes
+de l'application et échoue si l'une d'elles échappe à ces deux règles.

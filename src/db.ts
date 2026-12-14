@@ -16,7 +16,9 @@ export function createSchema(): void {
       email         TEXT NOT NULL UNIQUE,
       phone         TEXT NOT NULL,
       password_hash TEXT NOT NULL,
-      created_at    TEXT NOT NULL
+      created_at    TEXT NOT NULL,
+      role          TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'courier', 'admin')),
+      courier_id    INTEGER REFERENCES couriers(id)   -- compte livreur : quel livreur il est
     );
 
     CREATE TABLE IF NOT EXISTS restaurants (
@@ -36,9 +38,12 @@ export function createSchema(): void {
       id            INTEGER PRIMARY KEY,
       user_id       INTEGER NOT NULL REFERENCES users(id),
       restaurant_id INTEGER NOT NULL REFERENCES restaurants(id),
-      status        TEXT NOT NULL CHECK (status IN ('pending', 'paid')),
+      status        TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'delivered')),
       total_cents   INTEGER NOT NULL,
-      created_at    TEXT NOT NULL
+      created_at    TEXT NOT NULL,
+      discount_cents INTEGER NOT NULL DEFAULT 0 CHECK (discount_cents >= 0),
+      promo_code    TEXT REFERENCES promo_codes(code),
+      courier_id    INTEGER REFERENCES couriers(id)
     );
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 
@@ -92,6 +97,35 @@ export function createSchema(): void {
       lng        REAL NOT NULL CHECK (lng BETWEEN -180 AND 180),
       updated_at TEXT NOT NULL
     );
+
+    -- Bloc 2, étapes 10 et 12 : accès limités accordés à un partenaire. Un jeton partenaire ne porte
+    -- que l'id de l'accord : le révoquer ici coupe l'accès immédiatement, sans toucher aux autres.
+    CREATE TABLE IF NOT EXISTS oauth_clients (
+      client_id    TEXT PRIMARY KEY,
+      name         TEXT NOT NULL,
+      redirect_uri TEXT NOT NULL,              -- comparée à l'identique : pas de redirection ouverte
+      secret_hash  TEXT NOT NULL               -- SHA-256 d'un secret aléatoire de 256 bits
+    );
+    CREATE TABLE IF NOT EXISTS grants (
+      id              TEXT PRIMARY KEY,        -- = jti du jeton
+      kind            TEXT NOT NULL CHECK (kind IN ('partner', 'oauth')),
+      partner_name    TEXT NOT NULL,
+      oauth_client_id TEXT REFERENCES oauth_clients(client_id),
+      restaurant_id   INTEGER REFERENCES restaurants(id),  -- étape 10 : commandes d'UN restaurant
+      user_id         INTEGER REFERENCES users(id),        -- étape 12 : commandes d'UN client, avec son accord
+      scope           TEXT NOT NULL CHECK (scope IN ('orders:read')),
+      created_at      TEXT NOT NULL,
+      expires_at      TEXT NOT NULL,
+      revoked_at      TEXT,
+      CHECK ((restaurant_id IS NULL) <> (user_id IS NULL))
+    );
+    CREATE TABLE IF NOT EXISTS oauth_codes (
+      code_hash  TEXT PRIMARY KEY,             -- on ne garde que l'empreinte du code
+      grant_id   TEXT NOT NULL REFERENCES grants(id),
+      client_id  TEXT NOT NULL REFERENCES oauth_clients(client_id),
+      expires_at TEXT NOT NULL,
+      used_at    TEXT
+    );
   `);
 
   // Migration additive (étape 7) : on ajoute des colonnes, on n'en renomme ni n'en supprime aucune.
@@ -103,6 +137,43 @@ export function createSchema(): void {
   if (!cols.includes("promo_code")) {
     db.exec("ALTER TABLE orders ADD COLUMN promo_code TEXT REFERENCES promo_codes(code)");
   }
+
+  // Bloc 2 : rôles et comptes livreurs (colonnes ajoutées, rien de renommé)
+  const userCols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!userCols.includes("role")) {
+    db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'courier', 'admin'))");
+  }
+  if (!userCols.includes("courier_id")) db.exec("ALTER TABLE users ADD COLUMN courier_id INTEGER REFERENCES couriers(id)");
+
+  // Bloc 2 : statut « delivered » et livreur assigné. SQLite ne sait pas modifier une contrainte CHECK :
+  // on reconstruit la table une fois, en gardant toutes les lignes et tous les identifiants.
+  const ordersSql = (db.prepare("SELECT sql FROM sqlite_master WHERE name = 'orders'").get() as { sql: string }).sql;
+  if (!ordersSql.includes("'delivered'")) {
+    db.pragma("foreign_keys = OFF");
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE orders_v2 (
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id),
+          restaurant_id INTEGER NOT NULL REFERENCES restaurants(id),
+          status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'delivered')),
+          total_cents INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          discount_cents INTEGER NOT NULL DEFAULT 0 CHECK (discount_cents >= 0),
+          promo_code TEXT REFERENCES promo_codes(code),
+          courier_id INTEGER REFERENCES couriers(id)
+        );
+        INSERT INTO orders_v2 (id, user_id, restaurant_id, status, total_cents, created_at, discount_cents, promo_code)
+          SELECT id, user_id, restaurant_id, status, total_cents, created_at, discount_cents, promo_code FROM orders;
+        DROP TABLE orders;
+        ALTER TABLE orders_v2 RENAME TO orders;
+        CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+      `);
+    })();
+    db.pragma("foreign_keys = ON");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_orders_courier ON orders(courier_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_orders_restaurant ON orders(restaurant_id)");
 
   // Codes de référence (données métier, présents dans toute base)
   const insertCode = db.prepare("INSERT OR IGNORE INTO promo_codes (code, kind, value, expires_at) VALUES (?, ?, ?, ?)");

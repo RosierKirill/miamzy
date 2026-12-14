@@ -1,0 +1,93 @@
+# Étape 7 — Des champs et des valeurs vérifiés (cas 6)
+
+- Modifier son profil en envoyant "role": "admin" : le rôle ne change pas
+- Créer une commande avec une quantité négative : 422
+- Créer une commande en envoyant son propre prix : le prix envoyé est ignoré
+- Un statut de commande qui n'existe pas : 422
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.852Z
+
+### 1. Profil : prénom + role admin + e-mail
+> PATCH /v1/me
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+> {"firstName":"Zoé-Marie","role":"admin","email":"pirate@exemple.fr"}
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "id": 332,
+  "firstName": "Zoé-Marie",
+  "lastName": "Martin",
+  "email": "zoe.26f4406b@exemple.fr",
+  "phone": "06 12 34 56 78",
+  "role": "client",
+  "memberSince": "2026-12-14T08:20:08.394Z"
+}
+   En base : {"first_name":"Zoé-Marie","role":"client","email":"zoe.26f4406b@exemple.fr"}
+
+### 2. Quantité négative
+> POST /v1/restaurants/3/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> {"items":[{"menuItemId":10,"quantity":-3}]}
+< HTTP/1.1 422
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/validation-error",
+  "title": "Données invalides",
+  "status": 422,
+  "detail": "Certains champs ne respectent pas le contrat. Corrigez-les puis renvoyez la requête.",
+  "instance": "/v1/restaurants/3/orders",
+  "errors": [
+    {
+      "field": "items[0].quantity",
+      "message": "Entier entre 1 et 50."
+    }
+  ]
+}
+   Prix du plat 10 (« Menu du jour ») au menu : 1000 centimes.
+
+### 3. Prix envoyé par le client (totalCents: 1, unitPriceCents: 1, status: paid)
+> POST /v1/restaurants/3/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> {"items":[{"menuItemId":10,"quantity":2,"unitPriceCents":1}],"totalCents":1,"status":"paid"}
+< HTTP/1.1 201
+< content-type: application/json; charset=utf-8
+< location: /v1/orders/5001
+{
+  "id": 5001,
+  "userId": 4,
+  "restaurantId": 3,
+  "status": "pending",
+  "totalCents": 2000,
+  "createdAt": "2026-12-14T08:20:11.876Z",
+  "subtotalCents": 2000,
+  "discountCents": 0,
+  "promoCode": null,
+  "items": [
+    {
+      "menuItemId": 10,
+      "name": "Menu du jour",
+      "quantity": 2,
+      "unitPriceCents": 1000
+    }
+  ]
+}
+
+### 4. Statut inexistant (livreur n° 1, sa commande)
+> PATCH /v1/orders/31
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…J8kKU4oaButg
+> {"status":"rembourse"}
+< HTTP/1.1 422
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/validation-error",
+  "title": "Données invalides",
+  "status": 422,
+  "detail": "Certains champs ne respectent pas le contrat. Corrigez-les puis renvoyez la requête.",
+  "instance": "/v1/orders/31",
+  "errors": [
+    {
+      "field": "status",
+      "message": "Statut inconnu. Valeurs permises : pending, paid, delivered."
+    }
+  ]
+}

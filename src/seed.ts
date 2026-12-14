@@ -1,5 +1,7 @@
-import { scryptSync, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
+import { config } from "./config.js";
 import { db, createSchema } from "./db.js";
+import { hashPassword } from "./auth/password.js";
 
 // Générateur pseudo-aléatoire à graine fixe : mêmes données à chaque lancement
 let seed = 42;
@@ -18,13 +20,12 @@ const NB_RESTAURANTS = 20;
 const NB_ORDERS = 5000;
 
 createSchema();
-db.exec("DELETE FROM courier_locations; DELETE FROM couriers; DELETE FROM idempotency_keys; DELETE FROM payments; DELETE FROM order_items; DELETE FROM orders; DELETE FROM menu_items; DELETE FROM restaurants; DELETE FROM users;");
+db.exec("DELETE FROM oauth_codes; DELETE FROM grants; DELETE FROM oauth_clients; DELETE FROM courier_locations; DELETE FROM idempotency_keys; DELETE FROM payments; DELETE FROM order_items; DELETE FROM orders; DELETE FROM menu_items; DELETE FROM restaurants; DELETE FROM users; DELETE FROM couriers;");
 
-const hash = (pwd: string) => {
-  const salt = randomBytes(16).toString("hex");
-  return `scrypt$${salt}$${scryptSync(pwd, salt, 32).toString("hex")}`;
-};
-const sharedHash = hash("motdepasse"); // un seul calcul : scrypt est volontairement lent
+// Bloc 2, étape 9 : aucun mot de passe dans le code. Ils viennent de .env (voir .env.example).
+// Les comptes de démo partagent un même hash (un seul calcul : scrypt est lent exprès).
+// Les comptes créés par l'API (inscription) ont chacun leur propre sel.
+const sharedHash = hashPassword(config.demoPassword());
 
 db.transaction(() => {
   const insUser = db.prepare("INSERT INTO users (id, first_name, last_name, email, phone, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
@@ -73,5 +74,29 @@ db.transaction(() => {
   }
 })();
 
+// Bloc 2 : les commandes payées sont confiées à un livreur (répartition fixe, reproductible)
+db.prepare("UPDATE orders SET courier_id = ((id - 1) % 30) + 1 WHERE status = 'paid'").run();
+
+// Bloc 2, étape 1 : un administrateur et un compte par livreur. Créés ICI, jamais par l'API :
+// aucune route ne permet de créer un admin ni de changer un rôle.
+db.transaction(() => {
+  const insAccount = db.prepare(
+    "INSERT INTO users (id, first_name, last_name, email, phone, password_hash, created_at, role, courier_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  const createdAt = "2025-01-01T00:00:00.000Z";
+  insAccount.run(NB_USERS + 1, "Admin", "Miamzy", "admin@miamzy.fr", "01 00 00 00 00",
+    hashPassword(config.adminPassword()), createdAt, "admin", null);
+  const couriers = db.prepare("SELECT id, first_name, phone FROM couriers ORDER BY id").all() as { id: number; first_name: string; phone: string }[];
+  for (const c of couriers) {
+    insAccount.run(NB_USERS + 1 + c.id, c.first_name, "Livreur", `livreur${c.id}@miamzy.fr`, c.phone, sharedHash, createdAt, "courier", c.id);
+  }
+})();
+
+// Bonus (étape 12) : l'appli partenaire StatResto, enregistrée avec son adresse de retour exacte
+db.prepare("INSERT INTO oauth_clients (client_id, name, redirect_uri, secret_hash) VALUES (?, ?, ?, ?)").run(
+  "statresto", "StatResto", "http://localhost:4000/callback",
+  createHash("sha256").update(config.oauthClientSecret()).digest("hex"));
+
 const count = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
 console.log(`Base remplie : ${count("users")} utilisateurs, ${count("restaurants")} restaurants, ${count("menu_items")} plats, ${count("orders")} commandes, ${count("couriers")} livreurs.`);
+const demo = db.prepare("SELECT email FROM users WHERE id IN (4, 5) ORDER BY id").all() as { email: string }[];
+console.log(`Comptes de démo (mots de passe dans .env) : clients ${demo.map((u) => u.email).join(", ")} ; livreur livreur1@miamzy.fr ; admin admin@miamzy.fr.`);

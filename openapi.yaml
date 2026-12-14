@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API Miamzy
-  version: 1.2.0
+  version: 2.0.0
   description: |
     API de livraison de repas.
     Conventions valables pour toutes les routes :
@@ -10,13 +10,136 @@ info:
     - Toutes les erreurs suivent le format Problem Details (RFC 9457), Content-Type `application/problem+json`.
     - Limite de débit par adresse IP, sur toutes les routes : rafale de 60 requêtes, puis 1 par seconde.
       Chaque réponse porte `RateLimit-Limit` et `RateLimit-Remaining`. Au-delà : 429 + `Retry-After` (secondes).
+
+    **Depuis la 2.0.0 (bloc 2) : authentification obligatoire.**
+    - Toutes les routes exigent `Authorization: Bearer <jeton>` (401 sans), sauf `/auth/register`, `/auth/login`,
+      `GET /restaurants` et les routes `/oauth/*`.
+    - Le jeton s'obtient par `POST /auth/login`. JWT HS256, valable 15 minutes. Expiré : 401 `token-expired`.
+    - Rôles : `client`, `courier` (livreur), `admin`, et `partner` (jeton limité en lecture). Rôle non autorisé : 403.
+    - L'identité vient du jeton : la ressource d'un autre utilisateur répond 404, comme une ressource inexistante.
+    - Champs inconnus ou réservés (`role`, `totalCents`, `userId`…) : ignorés.
+    - Connexion : 5 échecs sur un compte (ou 30 depuis une IP) = 429 + `Retry-After` pendant 15 min.
 servers:
   - url: http://localhost:3000/v1
 
+security:
+  - bearer: []
+
 paths:
+  /auth/register:
+    post:
+      summary: Créer un compte client
+      description: Le rôle est toujours `client`, quoi qu'on envoie. Le mot de passe est haché (scrypt) et ne sort jamais.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, firstName, lastName, phone]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }
+                firstName: { type: string, maxLength: 50 }
+                lastName: { type: string, maxLength: 50 }
+                phone: { type: string, pattern: "^[0-9 +().-]{6,20}$" }
+      responses:
+        "201":
+          description: Compte créé
+          headers: { Location: { schema: { type: string, example: /v1/me } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Adresse déjà utilisée (type /errors/email-taken), content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/login:
+    post:
+      summary: Se connecter et recevoir un jeton
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string, writeOnly: true }
+      responses:
+        "200":
+          description: Jeton signé, valable 15 minutes au plus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  tokenType: { type: string, enum: [Bearer] }
+                  expiresIn: { type: integer, maximum: 900, description: Durée de vie en secondes }
+        "401": { description: "E-mail ou mot de passe incorrect : même réponse que le compte existe ou non (type /errors/invalid-credentials)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { description: "Trop d'échecs (5 sur ce compte ou 30 depuis cette IP) : bloqué, même avec le bon mot de passe. Voir Retry-After", headers: { Retry-After: { schema: { type: integer } } }, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+
+  /me:
+    get:
+      summary: Mon compte
+      description: Rôles client, courier, admin.
+      responses:
+        "200": { description: Mon compte, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    patch:
+      summary: Modifier mon profil
+      description: Seuls firstName, lastName et phone sont lus. role, email, id… sont ignorés.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                firstName: { type: string, maxLength: 50 }
+                lastName: { type: string, maxLength: 50 }
+                phone: { type: string, pattern: "^[0-9 +().-]{6,20}$" }
+      responses:
+        "200": { description: Compte modifié, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /restaurants:
+    get:
+      summary: Chercher un restaurant par nom (publique)
+      security: []
+      parameters:
+        - name: q
+          in: query
+          description: Texte cherché dans le nom (100 caractères au plus). Traité comme du texte, jamais comme du SQL.
+          schema: { type: string, maxLength: 100, example: piz }
+      responses:
+        "200":
+          description: 50 restaurants au plus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { type: object, properties: { id: { type: integer }, name: { type: string }, city: { type: string } } }
+                  limit: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
   /orders:
     get:
       summary: Lister les commandes (paginé)
+      description: |
+        Depuis la 2.0.0 : client → ses commandes ; livreur → celles qu'il livre ; admin → toutes ;
+        partenaire → celles de son accord, sans `userId`.
       parameters:
         - name: limit
           in: query
@@ -39,11 +162,13 @@ paths:
                   limit: { type: integer, description: Taille de page réellement appliquée }
                   nextCursor: { type: [string, "null"], description: "null s'il n'y a plus de page" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /orders/{id}:
     get:
       summary: Consulter une commande
+      description: La commande d'un autre utilisateur répond 404, comme une commande inexistante.
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "200":
@@ -52,13 +177,48 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OrderDetail" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Changer le statut d'une commande (livreur de la commande, admin)
+      description: Seul `status` est lu. Seule la transition paid → delivered est permise (409 sinon). Un client reçoit 403.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [pending, paid, delivered] }
+            example: { status: delivered }
+      responses:
+        "200": { description: Statut changé, content: { application/json: { schema: { $ref: "#/components/schemas/OrderSummary" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Transition impossible (type /errors/invalid-transition), content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /restaurants/{restaurantId}/orders:
+    get:
+      summary: Commandes d'un restaurant (admin, partenaire de ce restaurant)
+      description: Jeton partenaire d'un autre restaurant → 403. Les réponses partenaire ne contiennent pas `userId`.
+      parameters:
+        - { name: restaurantId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, default: 20, maximum: 100 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Une page de commandes }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       summary: Créer une commande dans un restaurant
       description: |
+        Rôle client uniquement. L'acheteur est l'utilisateur du jeton (depuis la 2.0.0, `userId` est ignoré).
         Le total est calculé par le serveur à partir des prix du menu. La commande est créée au statut `pending`.
         Depuis la 1.1.0 : `promoCode` facultatif. Sans lui (ou à `null`), la commande est créée exactement comme avant.
         La remise est calculée une seule fois, à la création. `totalCents` est le montant à payer, remise déduite,
@@ -74,9 +234,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [userId, items]
+              required: [items]
               properties:
-                userId: { type: integer, minimum: 1 }
+                userId: { type: integer, minimum: 1, deprecated: true, description: "Ignoré depuis la 2.0.0 : l'acheteur est l'utilisateur du jeton" }
                 items:
                   type: array
                   minItems: 1
@@ -102,6 +262,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OrderDetail" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
@@ -110,7 +272,7 @@ paths:
     post:
       summary: Payer une commande
       description: |
-        Débite le total de la commande. Aucun corps attendu.
+        Débite le total de la commande. Aucun corps attendu. Seul le client propriétaire paie (commande d'un autre : 404).
 
         **Idempotence.** L'en-tête `Idempotency-Key` est obligatoire. L'application génère un UUID
         par paiement et le réutilise tel quel si elle renvoie la requête (coupure réseau, délai dépassé).
@@ -134,6 +296,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Payment" }
         "400": { description: "Identifiant invalide, en-tête Idempotency-Key absent ou mal formé", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "402": { description: Débit refusé par la banque, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -143,7 +307,7 @@ paths:
   /users/{id}:
     get:
       summary: Consulter le profil public d'un utilisateur
-      description: Ne renvoie jamais l'e-mail, le téléphone ni le mot de passe haché.
+      description: Ne renvoie jamais l'e-mail, le téléphone ni le mot de passe haché. Son propre profil, ou tous pour l'admin ; celui d'un autre répond 404.
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "200":
@@ -152,6 +316,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/UserProfile" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -163,6 +329,7 @@ paths:
         Remplace la dernière position connue du livreur (une seule position gardée, pas d'historique).
         Rythme normal : 1 envoi toutes les 5 s. Limite par livreur : rafale de 3, puis 1 toutes les 2,5 s.
         Au-delà : 429 + `Retry-After`, sans écriture en base. Les autres livreurs ne sont pas affectés.
+        Depuis la 2.0.0 : seul le livreur lui-même (403 sinon).
       requestBody:
         required: true
         content:
@@ -184,11 +351,14 @@ paths:
             Location: { description: URL de la position, schema: { type: string } }
           content: { application/json: { schema: { $ref: "#/components/schemas/CourierLocation" } } }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
     get:
       summary: Le client lit la dernière position du livreur (ajouté en 1.2.0)
+      description: Depuis la 2.0.0 : le client dont une commande payée est livrée par ce livreur, le livreur lui-même, l'admin. Les autres : 404.
       responses:
         "200":
           description: Dernière position connue
@@ -196,6 +366,127 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "404": { description: "Livreur inconnu, ou aucune position envoyée (type /errors/location-unknown)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/orders:
+    get:
+      summary: Toutes les commandes de tous les clients (admin)
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, default: 20, maximum: 100 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Une page de commandes }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/partner-tokens:
+    post:
+      summary: Émettre un jeton partenaire en lecture seule, limité à un restaurant (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [partnerName, restaurantId]
+              properties:
+                partnerName: { type: string, minLength: 2, maxLength: 60 }
+                restaurantId: { type: integer, minimum: 1 }
+      responses:
+        "201": { description: "Accès créé. accessToken n'est montré qu'une fois ; scope = orders:read, 30 jours" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    get:
+      summary: Lister les accès partenaires (admin)
+      responses:
+        "200": { description: Accès (sans les jetons) }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/partner-tokens/{id}:
+    delete:
+      summary: Révoquer un accès partenaire (admin)
+      description: Le jeton est refusé (401 token-revoked) dès la requête suivante. Les autres partenaires ne sont pas touchés.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Révoqué }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /oauth/authorize:
+    get:
+      summary: "Bonus : page « StatResto souhaite lire vos commandes : Refuser / Autoriser »"
+      security: []
+      parameters:
+        - { name: response_type, in: query, required: true, schema: { type: string, enum: [code] } }
+        - { name: client_id, in: query, required: true, schema: { type: string, example: statresto } }
+        - { name: redirect_uri, in: query, required: true, description: Identique à celle enregistrée, sinon 400 sans redirection, schema: { type: string } }
+        - { name: scope, in: query, required: true, schema: { type: string, enum: ["orders:read"] } }
+        - { name: state, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Page HTML, content: { text/html: {} } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      summary: "Bonus : le client se connecte et clique Refuser ou Autoriser"
+      security: []
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                client_id: { type: string }
+                redirect_uri: { type: string }
+                scope: { type: string }
+                state: { type: string }
+                email: { type: string }
+                password: { type: string, writeOnly: true }
+                decision: { type: string, enum: [allow, deny] }
+      responses:
+        "302": { description: "Retour vers redirect_uri avec ?code=… (Autoriser) ou ?error=access_denied (Refuser), et state" }
+        "401": { description: Identifiants incorrects (page réaffichée) }
+
+  /oauth/token:
+    post:
+      summary: "Bonus : le partenaire échange le code (usage unique, 60 s) contre un jeton limité"
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grant_type, code, client_id, client_secret, redirect_uri]
+              properties:
+                grant_type: { type: string, enum: [authorization_code] }
+                code: { type: string }
+                client_id: { type: string }
+                client_secret: { type: string, writeOnly: true }
+                redirect_uri: { type: string }
+      responses:
+        "200": { description: "{ access_token, token_type: Bearer, expires_in, scope }" }
+        "400": { description: "Code inconnu, expiré ou déjà utilisé (un code rejoué révoque l'accord)" }
+        "401": { description: Secret du partenaire incorrect }
+
+  /me/grants:
+    get:
+      summary: "Bonus : les applications que j'ai autorisées (client)"
+      responses:
+        "200": { description: Mes accords actifs }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /me/grants/{id}:
+    delete:
+      summary: "Bonus : retirer l'accès d'une application (client)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: "Révoqué : le jeton du partenaire est refusé dès la requête suivante" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -213,7 +504,7 @@ components:
         id: { type: integer }
         userId: { type: integer }
         restaurantId: { type: integer }
-        status: { type: string, enum: [pending, paid] }
+        status: { type: string, enum: [pending, paid, delivered], description: "delivered ajouté en 2.0.0" }
         totalCents: { type: integer, description: "Montant à payer en centimes d'euro, remise déduite (= subtotalCents - discountCents)" }
         createdAt: { type: string, format: date-time }
         subtotalCents: { type: integer, description: "Ajouté en 1.1.0. Total des lignes avant remise, en centimes" }
@@ -255,6 +546,19 @@ components:
         firstName: { type: string }
         memberSince: { type: string, format: date-time }
 
+    Account:
+      type: object
+      description: Mon compte (GET /me), vu seulement par son propriétaire. Jamais de mot de passe ni de hash.
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        role: { type: string, enum: [client, courier, admin] }
+        memberSince: { type: string, format: date-time }
+
     CourierLocation:
       type: object
       description: Dernière position d'un livreur. Le téléphone du livreur ne sort jamais.
@@ -286,7 +590,22 @@ components:
               field: { type: string, example: items }
               message: { type: string, example: "Le panier est vide : ajoutez au moins un plat." }
 
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton reçu par POST /auth/login (15 min), ou jeton partenaire (lecture seule).
+
   responses:
+    Unauthorized:
+      description: "Pas de jeton (unauthenticated), jeton invalide ou falsifié (invalid-token), expiré (token-expired), accès révoqué (token-revoked)"
+      headers:
+        WWW-Authenticate: { schema: { type: string, example: Bearer realm="miamzy" } }
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Forbidden:
+      description: Connecté, mais ce rôle n'a pas le droit (type /errors/forbidden)
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
     BadRequest:
       description: Paramètre invalide ou JSON illisible
       content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }

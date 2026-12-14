@@ -5,3 +5,9 @@ dist/
 
 # Support du TP (page de l enseignant), pas un livrable
 TP*.html
+tp.html
+
+# Bloc 2 : les secrets restent sur la machine
+.env
+.env.*
+!.env.example

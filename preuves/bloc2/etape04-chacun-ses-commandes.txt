@@ -1,0 +1,190 @@
+# Étape 4 — Chacun ses commandes (cas 1)
+
+- La liste des commandes ne contient que celles du client connecté
+- Consulter la commande d'un autre : 404
+- Consulter le profil d'un autre : même réponse
+- Payer la commande d'un autre : refusé
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.181Z
+
+Client A = utilisateur 4 (lucas.roux.4@exemple.fr), client B = utilisateur 5 (chloe.lefebvre.5@exemple.fr).
+Commande 144 : à A. Commande 639 : à B.
+
+## Client A
+
+GET /v1/orders?limit=100 → 200, 18 commandes, userId présents : 4
+
+### A lit SA commande
+> GET /v1/orders/144
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "id": 144,
+  "userId": 4,
+  "restaurantId": 19,
+  "status": "pending",
+  "totalCents": 3980,
+  "createdAt": "2026-09-28T18:09:00.000Z",
+  "subtotalCents": 3980,
+  "discountCents": 0,
+  "promoCode": null,
+  "items": [
+    {
+      "menuItemId": 103,
+      "name": "Entrée",
+      "quantity": 2,
+      "unitPriceCents": 1990
+    }
+  ]
+}
+
+### A lit la commande de l'autre
+> GET /v1/orders/639
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 639 n'existe pas.",
+  "instance": "/v1/orders/639"
+}
+
+### A lit une commande inexistante
+> GET /v1/orders/999999
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 999999 n'existe pas.",
+  "instance": "/v1/orders/999999"
+}
+
+### A lit le profil de l'autre
+> GET /v1/users/5
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "L'utilisateur 5 n'existe pas.",
+  "instance": "/v1/users/5"
+}
+
+### A paie la commande de l'autre
+> POST /v1/orders/639/payments
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+> Idempotency-Key: 20c7ff67-57cb-4722-97d6-6f80212465ce
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 639 n'existe pas.",
+  "instance": "/v1/orders/639/payments"
+}
+
+## Client B
+
+GET /v1/orders?limit=100 → 200, 35 commandes, userId présents : 5
+
+### B lit SA commande
+> GET /v1/orders/639
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "id": 639,
+  "userId": 5,
+  "restaurantId": 11,
+  "status": "pending",
+  "totalCents": 12250,
+  "createdAt": "2026-11-17T18:47:00.000Z",
+  "subtotalCents": 12250,
+  "discountCents": 0,
+  "promoCode": null,
+  "items": [
+    {
+      "menuItemId": 59,
+      "name": "Entrée",
+      "quantity": 2,
+      "unitPriceCents": 500
+    },
+    {
+      "menuItemId": 60,
+      "name": "Dessert",
+      "quantity": 3,
+      "unitPriceCents": 2250
+    },
+    {
+      "menuItemId": 61,
+      "name": "Boisson",
+      "quantity": 2,
+      "unitPriceCents": 2250
+    }
+  ]
+}
+
+### B lit la commande de l'autre
+> GET /v1/orders/144
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 144 n'existe pas.",
+  "instance": "/v1/orders/144"
+}
+
+### B lit une commande inexistante
+> GET /v1/orders/999999
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 999999 n'existe pas.",
+  "instance": "/v1/orders/999999"
+}
+
+### B lit le profil de l'autre
+> GET /v1/users/4
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "L'utilisateur 4 n'existe pas.",
+  "instance": "/v1/users/4"
+}
+
+### B paie la commande de l'autre
+> POST /v1/orders/144/payments
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…xTw1pned85kI
+> Idempotency-Key: 992bc160-191f-4089-a129-45f2aa7566ee
+< HTTP/1.1 404
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/not-found",
+  "title": "Ressource introuvable",
+  "status": 404,
+  "detail": "La commande 144 n'existe pas.",
+  "instance": "/v1/orders/144/payments"
+}
+
+Paiements en base pour ces deux commandes : 0
+404 plutôt que 403 : la réponse est la même qu'une commande inexistante, l'attaquant n'apprend même pas qu'elle existe.

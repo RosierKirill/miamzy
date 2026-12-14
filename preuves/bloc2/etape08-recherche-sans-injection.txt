@@ -1,0 +1,72 @@
+# Étape 8 — Une recherche sans injection (cas 7)
+
+- Une route cherche les restaurants par nom : ?q=piz renvoie les pizzerias
+- ?q=' OR '1'='1 renvoie 0 résultat, pas toute la table
+- Aucune requête du projet n'est construite en collant du texte reçu
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.889Z
+
+### ?q=piz
+> GET /v1/restaurants?q=piz
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "Pizzeria 1",
+      "city": "Nantes"
+    },
+    {
+      "id": 11,
+      "name": "Pizzeria 11",
+      "city": "Nantes"
+    }
+  ],
+  "limit": 50
+}
+
+### ?q=' OR '1'='1
+> GET /v1/restaurants?q='%20OR%20'1'%3D'1
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "data": [],
+  "limit": 50
+}
+
+### ?q=%' OR '1'='1 (variante du cas 7)
+> GET /v1/restaurants?q=%25'%20OR%20'1'%3D'1
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "data": [],
+  "limit": 50
+}
+
+Restaurants en base : 20.
+
+## La ligne qui construit la requête (src/restaurants.ts)
+
+    const pattern = `%${q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = db.prepare("SELECT id, name, city FROM restaurants WHERE name LIKE ? ESCAPE '\\' ORDER BY name, id LIMIT ?")
+    .all(pattern, MAX_RESULTS) as { id: number; name: string; city: string }[];
+
+Le texte reçu part en paramètre (?) : la base le traite comme une donnée, jamais comme du SQL.
+
+## Toutes les requêtes du projet : aucune interpolation de texte reçu
+
+Interpolations ${…} trouvées dans des appels prepare()/exec() de src/ :
+    src/routes.ts : ${scope.where}
+    src/routes.ts : ${scope.where}
+    src/routes.ts : ${scope.where}
+    src/routes.ts : ${USER_PUBLIC_COLUMNS}
+    src/auth/routes.ts : ${ACCOUNT_COLUMNS}
+    src/auth/routes.ts : ${ACCOUNT_COLUMNS}
+    src/auth/routes.ts : ${set}
+    src/auth/routes.ts : ${ACCOUNT_COLUMNS}
+    src/seed.ts : ${t}
+
+Toutes sont des constantes du code : USER_PUBLIC_COLUMNS et ACCOUNT_COLUMNS (listes de colonnes),
+scope.where (fragment fixe choisi selon le rôle du jeton), set (noms de colonnes tirés de la liste blanche
+EDITABLE), t (nom de table écrit en dur dans seed.ts). Le test « [étape 8] » échoue si une autre apparaît.

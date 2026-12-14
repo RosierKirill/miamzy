@@ -13,6 +13,8 @@ import { ApiError, badRequest } from "./errors.js";
  * - Envois suivants : on rejoue la réponse enregistrée, sans réexécuter la route.
  * - Même clé pour une autre requête : 422. Même clé encore en cours : 409.
  * - Les clés sont gardées 24 h.
+ * - Bloc 2 : la clé est rangée PAR COMPTE (« <utilisateur>:<clé> »). Un autre utilisateur qui
+ *   devine ou vole une clé ne peut pas se faire rejouer la réponse (le reçu) de quelqu'un d'autre.
  */
 
 export const KEY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -32,16 +34,18 @@ function fingerprint(req: Request): string {
 }
 
 export function idempotent(req: Request, res: Response, next: NextFunction): void {
-  const key = req.get("Idempotency-Key");
-  if (key === undefined) {
+  const clientKey = req.get("Idempotency-Key");
+  if (clientKey === undefined) {
     throw new ApiError(400, "idempotency-key-missing", "Clé d'idempotence manquante",
       "Ajoutez un en-tête « Idempotency-Key » contenant un identifiant unique (un UUID) généré par votre application. " +
       "Réutilisez la même valeur si vous renvoyez ce paiement après une coupure réseau : il ne sera débité qu'une fois.");
   }
-  if (!KEY_FORMAT.test(key)) {
+  if (!KEY_FORMAT.test(clientKey)) {
     throw badRequest("« Idempotency-Key » doit contenir 1 à 255 caractères ASCII imprimables, sans espace (un UUID convient).");
   }
 
+  const owner = req.auth?.kind === "user" ? `user:${req.auth.userId}` : req.auth ? `grant:${req.auth.grantId}` : "anonyme";
+  const key = `${owner}:${clientKey}`;
   const fp = fingerprint(req);
   const now = new Date();
 

@@ -1,0 +1,59 @@
+# Étape 3 — Un jeton qu'on ne peut pas modifier (incident 3)
+
+- Un jeton dont on a changé le rôle à la main : 401
+- Un jeton sans signature : 401
+- Un jeton signé avec une autre clé : 401
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.153Z
+
+Jeton d'origine (client 4) :
+{"typ":"user","role":"client","sub":"4","iss":"miamzy-api","aud":"miamzy","iat":1797236411,"exp":1797237311,"jti":"db2bc876-70d4-43ea-8ac9-7fd39e4ea34a"}
+Charge utile modifiée à la main :
+{"typ":"user","role":"admin","sub":"4","iss":"miamzy-api","aud":"miamzy","iat":1797236411,"exp":1797237311,"jti":"db2bc876-70d4-43ea-8ac9-7fd39e4ea34a"}
+
+### 1. Rôle changé en admin, signature d'origine gardée
+> GET /v1/admin/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…46FzJGpWABXA
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy", error="invalid_token"
+{
+  "type": "/errors/invalid-token",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Jeton invalide. Reconnectez-vous (POST /v1/auth/login) pour en obtenir un nouveau.",
+  "instance": "/v1/admin/orders"
+}
+
+### 2. alg: none, sans signature
+> GET /v1/admin/orders
+> Authorization: Bearer eyJhbGciOiJub25lIiwidHlw…NGVhMzRhIn0.
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy", error="invalid_token"
+{
+  "type": "/errors/invalid-token",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Jeton invalide. Reconnectez-vous (POST /v1/auth/login) pour en obtenir un nouveau.",
+  "instance": "/v1/admin/orders"
+}
+   (en-tête du jeton : {"alg":"none","typ":"JWT"}, signature vide)
+
+### 3. Signé avec une autre clé (HS256, 384 bits aléatoires)
+> GET /v1/admin/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJ…i83WYbgQNpE0
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy", error="invalid_token"
+{
+  "type": "/errors/invalid-token",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Jeton invalide. Reconnectez-vous (POST /v1/auth/login) pour en obtenir un nouveau.",
+  "instance": "/v1/admin/orders"
+}
+
+La ligne qui VÉRIFIE (src/auth/tokens.ts) :
+    ({ payload } = await jwtVerify(token, jwtSecret(), { algorithms: [ALG], issuer: ISSUER, audience: AUDIENCE }));
+Un seul algorithme accepté (HS256) : « none » est refusé avant même de regarder la signature.

@@ -1,0 +1,154 @@
+
+== Sabotage « 404 » : la vérification « commande introuvable » est retirée (cas 10)
+   (src/routes.ts)
+   ✖ ROUGE : une commande ou un utilisateur inexistant renvoie 404 au format Problem Details
+   ✖ ROUGE : [étape 4] un client ne voit, ne lit et ne paie que ses commandes : celles d'un autre répondent comme si elles n'existaient pas
+   raison : Error: Cannot read properties of undefined (reading 'id')
+    at toOrderSummary (C:\Users\KIRILL~1.ROS\AppData\Local\Temp\miamzy-sabotage-myIHxm\src\dto.ts:25:9
+
+== Sabotage « idempotence » : le middleware Idempotency-Key est retiré de la route de paiement
+   (src/routes.ts)
+   ✖ ROUGE : un paiement envoyé 3 fois avec la même clé ne débite qu'une fois, et les 3 réponses sont identiques
+   ✖ ROUGE : un paiement sans clé d'idempotence est refusé, et rien n'est débité
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « plafond » : le plafond de 100 sur ?limit= est retiré
+   (src/routes.ts)
+   ✖ ROUGE : la liste plafonne à 100 éléments, lit seulement la page en base, et la page suivante ne répète rien
+   raison : AssertionError [ERR_ASSERTION]: jamais plus que le maximum
+
+== Sabotage « tout-lire » : la liste lit toute la table puis découpe en mémoire (cas 3)
+   (src/routes.ts)
+   ✖ ROUGE : la liste plafonne à 100 éléments, lit seulement la page en base, et la page suivante ne répète rien
+   raison : AssertionError [ERR_ASSERTION]: la base ne doit lire que la page demandée
+      at TestContext.<anonymous> (C:\Users\KIRILL~1.ROS\AppData\Local\Temp\miamzy-sabo
+
+== Sabotage « fuite » : l'e-mail est ajouté aux colonnes lues ET au profil, sous le nom « contact »
+   (src/dto.ts)
+   ✖ ROUGE : le profil et les commandes ne renvoient jamais l'e-mail, le téléphone ni le mot de passe haché
+   raison : AssertionError [ERR_ASSERTION]: liste fermée de champs
+  + actual - expected
+
+== Sabotage « select-etoile » : le profil renvoie la ligne brute de la base, sans DTO (cas 5)
+   (src/routes.ts)
+   ✖ ROUGE : le profil et les commandes ne renvoient jamais l'e-mail, le téléphone ni le mot de passe haché
+   raison : AssertionError [ERR_ASSERTION]: liste fermée de champs
+  + actual - expected
+
+== Sabotage « json-500 » : le JSON illisible n'est plus rattrapé : il tombe en 500
+   (src/errors.ts)
+   ✖ ROUGE : JSON illisible : 400 et jamais 500 ; panier vide : 422 qui désigne le champ à corriger
+   raison : Error: Unexpected end of JSON input
+    at JSON.parse (<anonymous>)
+
+== Sabotage « prix-client » : le total envoyé par le client est accepté
+   (src/routes.ts)
+   ✖ ROUGE : créer une commande renvoie 201 + Location, et le total vient du menu, pas du client
+   ✖ ROUGE : [étape 7] role: admin dans le profil ignoré, quantité négative 422, prix envoyé ignoré, statut inconnu 422
+   raison : AssertionError [ERR_ASSERTION]: le totalCents envoyé par le client est ignoré
+
+== Sabotage « double-remise » : la remise est appliquée une 2e fois au paiement (cas 9)
+   (src/routes.ts)
+   ✖ ROUGE : un code promo réduit le prix une seule fois, jusqu'au paiement ; sans code rien ne change
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « compteur-apres » : le compteur est placé après un accès à la base
+   (src/app.ts)
+   ✖ ROUGE : un téléphone qui envoie trop de positions reçoit des 429, sans écriture en base, et les autres livreurs passent
+   ✖ ROUGE : au-delà de la limite : 429 + Retry-After, sans toucher la base, et un autre client passe toujours
+   raison : AssertionError [ERR_ASSERTION]: aucune requête SQL pour les positions refusées
+
+== Sabotage « livreur-sans-limite » : la limite par livreur est retirée (étape 9)
+   (src/couriers.ts)
+   ✖ ROUGE : un téléphone qui envoie trop de positions reçoit des 429, sans écriture en base, et les autres livreurs passent
+   raison : AssertionError [ERR_ASSERTION]: rafale de 3, puis 429
+  + actual - expected
+
+== Sabotage « role-envoye » : étape 1 : l'inscription accepte le rôle envoyé par le client
+   (src/auth/routes.ts)
+   ✖ ROUGE : [étape 1] l'inscription crée toujours un client, même si on envoie role: admin ; le mot de passe n'est lisible nulle part
+   raison : AssertionError [ERR_ASSERTION]: le rôle envoyé est ignoré
+
+== Sabotage « jeton-lu » : étape 3 : le jeton est décodé sans vérifier sa signature
+   (src/auth/tokens.ts)
+   ✖ ROUGE : [étape 2] un jeton expiré : 401
+   ✖ ROUGE : [étape 3] jeton au rôle modifié à la main, jeton sans signature, jeton signé avec une autre clé : 401
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « message-bavard » : étape 2 : le message dit si le compte existe (cas 2)
+   (src/auth/routes.ts)
+   ✖ ROUGE : [étape 2] connexion : 200 + jeton de 15 min au plus ; mauvais identifiants : 401 avec le même message, compte existant ou non
+   raison : AssertionError [ERR_ASSERTION]: l'attaquant ne peut pas savoir si le compte existe (cas 2)
+  + actual - expected
+
+== Sabotage « commandes-de-tous » : étape 4 : un client voit les commandes de tout le monde (cas 1)
+   (src/routes.ts)
+   ✖ ROUGE : [étape 4] un client ne voit, ne lit et ne paie que ses commandes : celles d'un autre répondent comme si elles n'existaient pas
+   raison : AssertionError [ERR_ASSERTION]: la liste ne contient que les commandes du client connecté
+      at TestContext.<anonymous> (C:\Users\KIRILL~1.ROS\AppData\Local\
+
+== Sabotage « paiement-d-un-autre » : étape 4 : on peut payer la commande d'un autre
+   (src/routes.ts)
+   ✖ ROUGE : [étape 4] un client ne voit, ne lit et ne paie que ses commandes : celles d'un autre répondent comme si elles n'existaient pas
+   ✖ ROUGE : [étape 4] une clé d'idempotence volée ne rejoue pas le reçu d'un autre client
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « admin-ouvert » : étape 5 : la route admin est ouverte aux clients (cas 5)
+   (src/admin.ts)
+   ✖ ROUGE : [étape 5] la route admin : admin 200 (tous les clients), client 403, sans jeton 401
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « route-sans-garde » : étape 5 : un routeur est monté AVANT authenticate (route ouverte par oubli)
+   (src/app.ts)
+   ✖ ROUGE : [étape 2] sans jeton, toutes les routes du TP 1 répondent 401
+   ✖ ROUGE : [étape 3] jeton au rôle modifié à la main, jeton sans signature, jeton signé avec une autre clé : 401
+   ✖ ROUGE : [étape 5] la route admin : admin 200 (tous les clients), client 403, sans jeton 401
+   ✖ ROUGE : [étape 5] refus par défaut : toute route de l'application est publique ET listée, ou protégée par un jeton ET une liste de rôles
+   ✖ ROUGE : [étape 10] jeton partenaire : lit les commandes de SON restaurant (sans identité client), ne peut ni créer ni payer, ni lire un autre restaurant ; révocable
+   raison : AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^Bearer/. Input:
+
+== Sabotage « pas-de-blocage » : étape 6 : plus de blocage après 5 échecs (cas 2)
+   (src/auth/routes.ts)
+   ✖ ROUGE : [étape 6] après 5 échecs sur un compte : 429 + Retry-After, même avec le bon mot de passe ; le mot de passe tenté n'est jamais journalisé
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « mot-de-passe-journalise » : étape 6 : le mot de passe tenté est écrit dans les journaux
+   (src/auth/routes.ts)
+   ✖ ROUGE : [étape 6] après 5 échecs sur un compte : 429 + Retry-After, même avec le bon mot de passe ; le mot de passe tenté n'est jamais journalisé
+   raison : AssertionError [ERR_ASSERTION]: le mot de passe tenté n'apparaît pas dans les journaux
+      at TestContext.<anonymous> (C:\Users\KIRILL~1.ROS\AppData\Local\Tem
+
+== Sabotage « role-modifiable » : étape 7 : le rôle devient modifiable par le profil (cas 6)
+   (src/auth/routes.ts)
+   ✖ ROUGE : [étape 7] role: admin dans le profil ignoré, quantité négative 422, prix envoyé ignoré, statut inconnu 422
+   raison : AssertionError [ERR_ASSERTION]: le rôle n'a pas changé
+
+== Sabotage « statut-libre » : étape 7 : n'importe quel statut est accepté
+   (src/routes.ts)
+   ✖ ROUGE : [étape 7] role: admin dans le profil ignoré, quantité négative 422, prix envoyé ignoré, statut inconnu 422
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « injection » : étape 8 : la recherche colle le texte reçu dans la requête SQL (cas 7)
+   (src/restaurants.ts)
+   ✖ ROUGE : [étape 8] ?q=piz renvoie les pizzerias ; ?q=' OR '1'='1 renvoie 0 résultat ; aucun SQL construit avec du texte reçu
+   raison : AssertionError [ERR_ASSERTION]: « ' OR '1'='1 » ne doit rien renvoyer
+
+== Sabotage « partenaire-ecrit » : étape 10 : le jeton partenaire peut créer des commandes
+   (src/routes.ts)
+   ✖ ROUGE : [étape 10] jeton partenaire : lit les commandes de SON restaurant (sans identité client), ne peut ni créer ni payer, ni lire un autre restaurant ; révocable
+   raison : Error: NOT NULL constraint failed: orders.user_id
+    at <anonymous> (C:\Users\KIRILL~1.ROS\AppData\Local\Temp\miamzy-sabotage-WaiZJY\src\routes.ts:180:7)
+
+== Sabotage « autre-restaurant » : étape 10 : le partenaire lit les commandes de n'importe quel restaurant
+   (src/restaurants.ts)
+   ✖ ROUGE : [étape 10] jeton partenaire : lit les commandes de SON restaurant (sans identité client), ne peut ni créer ni payer, ni lire un autre restaurant ; révocable
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+== Sabotage « revocation-ignoree » : étapes 10 et 12 : un accès révoqué continue de marcher
+   (src/auth/tokens.ts)
+   ✖ ROUGE : [étape 10] jeton partenaire : lit les commandes de SON restaurant (sans identité client), ne peut ni créer ni payer, ni lire un autre restaurant ; révocable
+   ✖ ROUGE : Refuser / Autoriser → jeton limité à CE client → révocation par le client
+   ✖ ROUGE : [étape 12] écran d'autorisation
+   raison : AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+26/26 sabotage(s) détecté(s) par les tests

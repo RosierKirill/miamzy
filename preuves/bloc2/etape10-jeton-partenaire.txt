@@ -1,0 +1,141 @@
+# Étape 10 — Un jeton partenaire en lecture seule (cas 4)
+
+- Vous pouvez émettre un jeton limité à la lecture des commandes d'un restaurant
+- Avec ce jeton, lire les commandes de ce restaurant : 200
+- Avec ce jeton, créer ou payer une commande : 403
+- Avec ce jeton, lire les commandes d'un autre restaurant : 403
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:14.023Z
+
+### L'admin émet un jeton pour StatResto, restaurant 3
+> POST /v1/admin/partner-tokens
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…800Za-QYTbKc
+> {"partnerName":"StatResto","restaurantId":3}
+< HTTP/1.1 201
+< content-type: application/json; charset=utf-8
+< location: /v1/admin/partner-tokens/9648be92-9164-4319-877c-aa2ea1113f29
+{
+  "id": "9648be92-9164-4319-877c-aa2ea1113f29",
+  "kind": "partner",
+  "partnerName": "StatResto",
+  "restaurantId": 3,
+  "userId": null,
+  "scope": "orders:read",
+  "createdAt": "2026-12-14T08:20:14.032Z",
+  "expiresAt": "2027-01-13T08:20:14.032Z",
+  "revokedAt": null,
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo",
+  "tokenType": "Bearer"
+}
+
+Ce que dit le jeton (décodé) :
+{
+  "typ": "grant",
+  "scope": "orders:read",
+  "sub": "grant:9648be92-9164-4319-877c-aa2ea1113f29",
+  "iss": "miamzy-api",
+  "aud": "miamzy",
+  "iat": 1797236414,
+  "exp": 1799828414,
+  "jti": "9648be92-9164-4319-877c-aa2ea1113f29"
+}
+Le jeton ne porte que l'identifiant de l'accord (jti). Rôle, scope et restaurant sont relus en base à chaque appel.
+
+### Lire les commandes du restaurant 3
+> GET /v1/restaurants/3/orders?limit=3
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "data": [
+    {
+      "id": 5,
+      "restaurantId": 3,
+      "status": "paid",
+      "totalCents": 4200,
+      "subtotalCents": 4200,
+      "discountCents": 0,
+      "createdAt": "2026-08-05T13:30:00.000Z"
+    },
+    {
+      "id": 29,
+      "restaurantId": 3,
+      "status": "paid",
+      "totalCents": 7700,
+      "subtotalCents": 7700,
+      "discountCents": 0,
+      "createdAt": "2026-09-10T19:17:00.000Z"
+    },
+    {
+      "id": 34,
+      "restaurantId": 3,
+      "status": "paid",
+      "totalCents": 6850,
+      "subtotalCents": 6850,
+      "discountCents": 0,
+      "createdAt": "2026-07-14T16:34:00.000Z"
+    }
+  ],
+  "limit": 3,
+  "nextCursor": "MzQ"
+}
+
+### Lire les commandes du restaurant 4
+> GET /v1/restaurants/4/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+< HTTP/1.1 403
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/forbidden",
+  "title": "Action interdite",
+  "status": 403,
+  "detail": "Ce jeton partenaire ne donne pas accès aux commandes de ce restaurant.",
+  "instance": "/v1/restaurants/4/orders"
+}
+
+### Créer une commande
+> POST /v1/restaurants/3/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+> {"items":[{"menuItemId":10,"quantity":1}]}
+< HTTP/1.1 403
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/forbidden",
+  "title": "Action interdite",
+  "status": 403,
+  "detail": "Votre rôle (partner) ne permet pas cette action. Rôles autorisés : client.",
+  "instance": "/v1/restaurants/3/orders"
+}
+
+### Payer une commande du restaurant 3
+> POST /v1/orders/183/payments
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+> Idempotency-Key: 3a6a49d0-3e9d-41e5-ad3d-865f98da255b
+< HTTP/1.1 403
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/forbidden",
+  "title": "Action interdite",
+  "status": 403,
+  "detail": "Votre rôle (partner) ne permet pas cette action. Rôles autorisés : client.",
+  "instance": "/v1/orders/183/payments"
+}
+
+### L'admin révoque CE partenaire
+> DELETE /v1/admin/partner-tokens/9648be92-9164-4319-877c-aa2ea1113f29
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…800Za-QYTbKc
+< HTTP/1.1 204
+
+### Le même jeton après révocation
+> GET /v1/restaurants/3/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…qWfHlFlGjZQo
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy", error="invalid_token"
+{
+  "type": "/errors/token-revoked",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Cet accès a été révoqué ou a expiré. Demandez un nouvel accès.",
+  "instance": "/v1/restaurants/3/orders"
+}

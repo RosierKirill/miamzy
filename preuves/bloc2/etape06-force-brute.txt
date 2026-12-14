@@ -1,0 +1,104 @@
+# Étape 6 — Une connexion qu'on ne peut pas forcer (incident 2)
+
+- Après 5 échecs sur le même compte : 429, avec l'en-tête Retry-After
+- Pendant le blocage, même le bon mot de passe est refusé
+- Les échecs sont notés dans les journaux du serveur, sans le mot de passe tenté
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:11.318Z
+
+### Essai 1 : « 123456 »
+> POST /v1/auth/login
+> {"email":"yasmine.diallo.6@exemple.fr","password":"123456"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/invalid-credentials",
+  "title": "Identifiants incorrects",
+  "status": 401,
+  "detail": "E-mail ou mot de passe incorrect.",
+  "instance": "/v1/auth/login"
+}
+
+### Essai 2 : « azerty »
+> POST /v1/auth/login
+> {"email":"yasmine.diallo.6@exemple.fr","password":"azerty"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/invalid-credentials",
+  "title": "Identifiants incorrects",
+  "status": 401,
+  "detail": "E-mail ou mot de passe incorrect.",
+  "instance": "/v1/auth/login"
+}
+
+### Essai 3 : « motdepasse »
+> POST /v1/auth/login
+> {"email":"yasmine.diallo.6@exemple.fr","password":"motdepasse"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/invalid-credentials",
+  "title": "Identifiants incorrects",
+  "status": 401,
+  "detail": "E-mail ou mot de passe incorrect.",
+  "instance": "/v1/auth/login"
+}
+
+### Essai 4 : « soleil2026 »
+> POST /v1/auth/login
+> {"email":"yasmine.diallo.6@exemple.fr","password":"soleil2026"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/invalid-credentials",
+  "title": "Identifiants incorrects",
+  "status": 401,
+  "detail": "E-mail ou mot de passe incorrect.",
+  "instance": "/v1/auth/login"
+}
+
+### Essai 5 : « marseille13 »
+> POST /v1/auth/login
+> {"email":"yasmine.diallo.6@exemple.fr","password":"marseille13"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy"
+{
+  "type": "/errors/invalid-credentials",
+  "title": "Identifiants incorrects",
+  "status": 401,
+  "detail": "E-mail ou mot de passe incorrect.",
+  "instance": "/v1/auth/login"
+}
+
+### Essai 6 : le BON mot de passe
+> POST /v1/auth/login
+> {"email":"yasmine.diallo.6@exemple.fr","password":"<le bon mot de passe>"}
+< HTTP/1.1 429
+< content-type: application/problem+json; charset=utf-8
+< retry-after: 900
+{
+  "type": "/errors/too-many-login-attempts",
+  "title": "Trop de tentatives de connexion",
+  "status": 429,
+  "detail": "Trop d'échecs de connexion. Réessayez dans 900 s (en-tête Retry-After), ou réinitialisez votre mot de passe.",
+  "instance": "/v1/auth/login",
+  "retryAfterSeconds": 900
+}
+
+## Journaux du serveur pendant ces 6 appels
+
+    [auth] échec de connexion compte=ya***@exemple.fr ip=::ffff:127.0.0.1 échecs_compte=1 échecs_ip=3
+    [auth] échec de connexion compte=ya***@exemple.fr ip=::ffff:127.0.0.1 échecs_compte=2 échecs_ip=4
+    [auth] échec de connexion compte=ya***@exemple.fr ip=::ffff:127.0.0.1 échecs_compte=3 échecs_ip=5
+    [auth] échec de connexion compte=ya***@exemple.fr ip=::ffff:127.0.0.1 échecs_compte=4 échecs_ip=6
+    [auth] échec de connexion compte=ya***@exemple.fr ip=::ffff:127.0.0.1 échecs_compte=5 échecs_ip=7 → compte bloqué 900 s
+    [auth] tentative pendant un blocage compte=ya***@exemple.fr ip=::ffff:127.0.0.1
+
+Un mot de passe tenté apparaît-il dans les journaux ? non.
+6e appel : 429, Retry-After = 900 s.

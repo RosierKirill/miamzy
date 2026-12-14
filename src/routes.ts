@@ -1,21 +1,51 @@
-import { Router } from "express";
+import type { Request, Response } from "express";
 import { db } from "./db.js";
 import { ApiError, notFound, badRequest, validationError, conflict } from "./errors.js";
 import { parseId, isPositiveInt } from "./validation.js";
 import { idempotent } from "./idempotency.js";
 import {
-  toOrderSummary, toOrderDetail, toUserProfile, USER_PUBLIC_COLUMNS,
+  toOrderSummary, toOrderDetail, toUserProfile, toPartnerOrder, USER_PUBLIC_COLUMNS,
   type OrderRow, type OrderItemRow, type UserPublicRow,
 } from "./dto.js";
+import { secureRouter, currentUser } from "./auth/guard.js";
+import type { Principal } from "./auth/tokens.js";
 
-export const router = Router();
+// Bloc 2 : chaque route déclare les rôles qui y ont droit (refus par défaut, voir auth/guard.ts)
+const routes = secureRouter();
+export const router = routes.router;
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 const MAX_QUANTITY = 50;
 
+/**
+ * Bloc 2, étape 4 : quelles commandes l'appelant a le droit de voir.
+ * L'identité vient du jeton VÉRIFIÉ, jamais de l'URL ni du corps (cas 1).
+ * Fragments SQL fixes, écrits ici : seules les valeurs passent en paramètres.
+ */
+export function orderScope(auth: Principal): { where: string; params: number[] } {
+  if (auth.kind === "grant") {
+    return auth.restaurantId !== null
+      ? { where: "restaurant_id = ?", params: [auth.restaurantId] } // étape 10 : un restaurant
+      : { where: "user_id = ?", params: [auth.userId!] };           // étape 12 : un client, avec son accord
+  }
+  if (auth.role === "admin") return { where: "1 = 1", params: [] };
+  if (auth.role === "courier") return { where: "courier_id = ?", params: [auth.courierId ?? -1] };
+  return { where: "user_id = ?", params: [auth.userId] };
+}
+
+// Un partenaire ne reçoit pas l'identifiant du client (minimisation)
+const orderDto = (auth: Principal) => (auth.kind === "grant" ? toPartnerOrder : toOrderSummary);
+
 /* ---------- 1. Lister les commandes : GET /v1/orders ---------- */
-router.get("/orders", (req, res) => {
+// Client : les siennes. Livreur : celles qu'il livre. Admin : toutes. Partenaire : celles de son accord.
+routes.get("/orders", ["client", "courier", "admin", "partner"], (req, res) => {
+  listOrders(req, res, orderScope(req.auth!), orderDto(req.auth!));
+});
+
+/** Liste paginée par curseur, limitée à un périmètre (réutilisée par /admin/orders et /restaurants/:id/orders). */
+export function listOrders(req: Request, res: Response, scope: { where: string; params: number[] },
+  dto: (o: OrderRow) => unknown) {
   // limit : 20 par défaut, plafonné à 100 quoi que demande le client
   let limit = DEFAULT_LIMIT;
   if (req.query.limit !== undefined) {
@@ -36,8 +66,8 @@ router.get("/orders", (req, res) => {
 
   // La base ne lit que la page demandée (+1 ligne pour savoir s'il y a une suite)
   const rows = db
-    .prepare("SELECT * FROM orders WHERE id > ? ORDER BY id LIMIT ?")
-    .all(afterId, limit + 1) as OrderRow[];
+    .prepare(`SELECT * FROM orders WHERE id > ? AND ${scope.where} ORDER BY id LIMIT ?`)
+    .all(afterId, ...scope.params, limit + 1) as OrderRow[];
 
   const hasMore = rows.length > limit;
   const page = rows.slice(0, limit);
@@ -45,13 +75,15 @@ router.get("/orders", (req, res) => {
     ? Buffer.from(String(page[page.length - 1].id)).toString("base64url")
     : null;
 
-  res.json({ data: page.map(toOrderSummary), limit, nextCursor });
-});
+  res.json({ data: page.map(dto), limit, nextCursor });
+}
 
 /* ---------- 2. Consulter une commande : GET /v1/orders/:id ---------- */
-router.get("/orders/:id", (req, res) => {
-  const id = parseId(req.params.id);
-  const order = db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as OrderRow | undefined;
+// Commande d'un autre : 404, exactement comme une commande qui n'existe pas (voir DECISIONS.md)
+routes.get("/orders/:id", ["client", "courier", "admin", "partner"], (req, res) => {
+  const id = parseId(String(req.params.id));
+  const scope = orderScope(req.auth!);
+  const order = db.prepare(`SELECT * FROM orders WHERE id = ? AND ${scope.where}`).get(id, ...scope.params) as OrderRow | undefined;
   if (!order) throw notFound("La commande", id);
 
   const items = db.prepare(`
@@ -59,12 +91,19 @@ router.get("/orders/:id", (req, res) => {
     FROM order_items oi JOIN menu_items m ON m.id = oi.menu_item_id
     WHERE oi.order_id = ?`).all(id) as OrderItemRow[];
 
+  if (req.auth!.kind === "grant") {
+    res.json({ ...toPartnerOrder(order), items: toOrderDetail(order, items).items });
+    return;
+  }
   res.json(toOrderDetail(order, items));
 });
 
 /* ---------- 3. Créer une commande : POST /v1/restaurants/:restaurantId/orders ---------- */
-router.post("/restaurants/:restaurantId/orders", (req, res) => {
-  const restaurantId = parseId(req.params.restaurantId, "restaurantId");
+// Seul un client commande, et toujours pour lui-même : l'acheteur est l'utilisateur du jeton.
+// Liste blanche : seuls items et promoCode sont lus. totalCents, prix, userId, status… envoyés sont ignorés.
+routes.post("/restaurants/:restaurantId/orders", ["client"], (req, res) => {
+  const me = currentUser(req);
+  const restaurantId = parseId(String(req.params.restaurantId), "restaurantId");
   const body = req.body;
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw badRequest("Le corps doit être un objet JSON (Content-Type: application/json).");
@@ -72,7 +111,6 @@ router.post("/restaurants/:restaurantId/orders", (req, res) => {
 
   // Validation de forme : on collecte toutes les erreurs d'un coup
   const errors: { field: string; message: string }[] = [];
-  if (!isPositiveInt(body.userId)) errors.push({ field: "userId", message: "Entier positif obligatoire." });
 
   if (!Array.isArray(body.items)) {
     errors.push({ field: "items", message: "Tableau obligatoire." });
@@ -103,9 +141,6 @@ router.post("/restaurants/:restaurantId/orders", (req, res) => {
   // Validation métier
   const restaurant = db.prepare("SELECT id FROM restaurants WHERE id = ?").get(restaurantId);
   if (!restaurant) throw notFound("Le restaurant", restaurantId);
-
-  const user = db.prepare("SELECT id FROM users WHERE id = ?").get(body.userId);
-  if (!user) throw validationError([{ field: "userId", message: `L'utilisateur ${body.userId} n'existe pas.` }]);
 
   const priceOf = db.prepare("SELECT price_cents FROM menu_items WHERE id = ? AND restaurant_id = ?");
   const lines = body.items.map((it: { menuItemId: number; quantity: number }, i: number) => {
@@ -142,7 +177,7 @@ router.post("/restaurants/:restaurantId/orders", (req, res) => {
   const orderId = db.transaction(() => {
     const { lastInsertRowid } = db.prepare(
       "INSERT INTO orders (user_id, restaurant_id, status, total_cents, discount_cents, promo_code, created_at) VALUES (?, ?, 'pending', ?, ?, ?, ?)",
-    ).run(body.userId, restaurantId, totalCents, discountCents, promoCode, createdAt);
+    ).run(me.userId, restaurantId, totalCents, discountCents, promoCode, createdAt);
     const insertItem = db.prepare(
       "INSERT INTO order_items (order_id, menu_item_id, quantity, unit_price_cents) VALUES (?, ?, ?, ?)",
     );
@@ -161,9 +196,11 @@ router.post("/restaurants/:restaurantId/orders", (req, res) => {
 
 /* ---------- 4. Payer une commande : POST /v1/orders/:id/payments ---------- */
 // Idempotency-Key obligatoire : un paiement renvoyé avec la même clé n'est débité qu'une fois
-router.post("/orders/:id/payments", idempotent, (req, res) => {
+// Bloc 2 : seul le client propriétaire paie. Commande d'un autre : 404, rien n'est débité.
+routes.post("/orders/:id/payments", ["client"], idempotent, (req, res) => {
+  const me = currentUser(req);
   const id = parseId(String(req.params.id));
-  const order = db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as OrderRow | undefined;
+  const order = db.prepare("SELECT * FROM orders WHERE id = ? AND user_id = ?").get(id, me.userId) as OrderRow | undefined;
   if (!order) throw notFound("La commande", id);
   if (order.status === "paid") {
     throw conflict("order-already-paid", "Commande déjà payée",
@@ -180,7 +217,10 @@ router.post("/orders/:id/payments", idempotent, (req, res) => {
 
   db.transaction(() => {
     db.prepare("UPDATE payments SET status = ? WHERE id = ?").run(debitOk ? "succeeded" : "failed", lastInsertRowid);
-    if (debitOk) db.prepare("UPDATE orders SET status = 'paid' WHERE id = ?").run(id);
+    // Payée : la commande part chez le livreur le moins chargé
+    if (debitOk) db.prepare(`UPDATE orders SET status = 'paid', courier_id = (
+      SELECT c.id FROM couriers c LEFT JOIN orders o ON o.courier_id = c.id AND o.status = 'paid'
+      GROUP BY c.id ORDER BY COUNT(o.id), c.id LIMIT 1) WHERE id = ?`).run(id);
   })();
 
   if (!debitOk) {
@@ -202,9 +242,38 @@ function fakeBankDebit(_amountCents: number): boolean {
   return true;
 }
 
+/* ---------- Bloc 2 : changer le statut : PATCH /v1/orders/:id ---------- */
+// Le livreur marque « livrée » une commande qu'il livre. Un client ne peut pas (403).
+export const ORDER_STATUSES: readonly string[] = ["pending", "paid", "delivered"];
+const TRANSITIONS: Record<string, readonly string[]> = { paid: ["delivered"] }; // pending → paid : seulement par le paiement
+
+routes.patch("/orders/:id", ["courier", "admin"], (req, res) => {
+  const id = parseId(String(req.params.id));
+  const body = req.body;
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw badRequest("Le corps doit être un objet JSON : { \"status\": \"delivered\" }.");
+  }
+  // Seul « status » est lu : totalCents, userId, courierId… envoyés sont ignorés
+  if (!ORDER_STATUSES.includes(body.status)) {
+    throw validationError([{ field: "status", message: `Statut inconnu. Valeurs permises : ${ORDER_STATUSES.join(", ")}.` }]);
+  }
+  const scope = orderScope(req.auth!);
+  const order = db.prepare(`SELECT * FROM orders WHERE id = ? AND ${scope.where}`).get(id, ...scope.params) as OrderRow | undefined;
+  if (!order) throw notFound("La commande", id);
+  if (!(TRANSITIONS[order.status] ?? []).includes(body.status)) {
+    throw conflict("invalid-transition", "Changement de statut impossible",
+      `La commande ${id} est « ${order.status} » : elle ne peut pas passer à « ${body.status} ». Seul paid → delivered est permis.`);
+  }
+  db.prepare("UPDATE orders SET status = ? WHERE id = ?").run(body.status, id);
+  res.json(toOrderSummary(db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as OrderRow));
+});
+
 /* ---------- 5. Profil d'un utilisateur : GET /v1/users/:id ---------- */
-router.get("/users/:id", (req, res) => {
-  const id = parseId(req.params.id);
+// Bloc 2 : son propre profil, ou n'importe lequel pour l'admin. Profil d'un autre : 404, comme un id inexistant.
+routes.get("/users/:id", ["client", "courier", "admin"], (req, res) => {
+  const me = currentUser(req);
+  const id = parseId(String(req.params.id));
+  if (id !== me.userId && me.role !== "admin") throw notFound("L'utilisateur", id);
   // Deux barrières : la requête ne lit que les colonnes publiques, et le DTO liste ce qui sort
   const user = db.prepare(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ?`).get(id) as UserPublicRow | undefined;
   if (!user) throw notFound("L'utilisateur", id);

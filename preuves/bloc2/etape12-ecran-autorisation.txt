@@ -1,0 +1,202 @@
+# Étape 12 (bonus) — L'écran d'autorisation
+
+- Une page « Cette application souhaite lire vos commandes : Refuser / Autoriser »
+- Autoriser produit un jeton limité pour ce client
+- Une route permet au client de révoquer l'accès : le jeton est ensuite refusé
+
+Généré par `npm run preuves:bloc2` le 2026-12-14T08:20:14.088Z
+
+### 1. StatResto envoie le client sur la page d'autorisation
+> GET /v1/oauth/authorize?response_type=code&client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3
+< HTTP/1.1 200
+< content-type: text/html; charset=utf-8
+< content-security-policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self' http://localhost:4000; frame-ancestors 'none'
+< x-frame-options: DENY
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoriser StatResto — Miamzy</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f3ee; color: #222; margin: 0; padding: 16px; }
+  main { max… (2016 caractères)
+
+(page complète : preuves/bloc2/etape12-ecran-autorisation.html — à ouvrir dans un navigateur)
+
+### Adresse de retour pirate : refusée, pas de redirection
+> GET /v1/oauth/authorize?response_type=code&client_id=statresto&redirect_uri=https%3A%2F%2Fpirate.example%2Fvol&scope=orders%3Aread&state=a1b2c3
+< HTTP/1.1 400
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/bad-request",
+  "title": "Requête invalide",
+  "status": 400,
+  "detail": "Adresse de retour (redirect_uri) non enregistrée pour cette application.",
+  "instance": "/v1/oauth/authorize?response_type=code&client_id=statresto&redirect_uri=https%3A%2F%2Fpirate.example%2Fvol&scope=orders%3Aread&state=a1b2c3"
+}
+
+### 2a. Le client clique « Refuser »
+> POST /v1/oauth/authorize
+> Content-Type: application/x-www-form-urlencoded
+> client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3&email=zoe.26f4406b%40exemple.fr&password=••••••••&decision=deny
+< HTTP/1.1 302
+< content-type: text/plain; charset=utf-8
+< location: http://localhost:4000/callback?error=access_denied&state=a1b2c3
+Found. Redirecting to http://localhost:4000/callback?error=access_denied&state=a1b2c3
+
+### 2b. Le client clique « Autoriser »
+> POST /v1/oauth/authorize
+> Content-Type: application/x-www-form-urlencoded
+> client_id=statresto&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&scope=orders%3Aread&state=a1b2c3&email=zoe.26f4406b%40exemple.fr&password=••••••••&decision=allow
+< HTTP/1.1 302
+< content-type: text/plain; charset=utf-8
+< location: http://localhost:4000/callback?code=B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js&state=a1b2c3
+Found. Redirecting to http://localhost:4000/callback?code=B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js&state=a1b2c3
+
+### 3a. Échange du code avec un faux secret
+> POST /v1/oauth/token
+> {"grant_type":"authorization_code","code":"B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js","client_id":"statresto","client_secret":"faux-secret","redirect_uri":"http://localhost:4000/callback"}
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/oauth-error",
+  "title": "Échange refusé",
+  "status": 401,
+  "detail": "Identifiants de l'application partenaire incorrects.",
+  "instance": "/v1/oauth/token",
+  "error": "invalid_client"
+}
+
+### 3b. StatResto échange le code contre un jeton (avec son secret)
+> POST /v1/oauth/token
+> {"grant_type":"authorization_code","code":"B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js","client_id":"statresto","client_secret":"<secret StatResto>","redirect_uri":"http://localhost:4000/callback"}
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec",
+  "token_type": "Bearer",
+  "expires_in": 2591999,
+  "scope": "orders:read"
+}
+
+Jeton reçu, décodé :
+{
+  "typ": "grant",
+  "scope": "orders:read",
+  "sub": "grant:497ce95a-0238-48cb-808b-cf579d3fb544",
+  "iss": "miamzy-api",
+  "aud": "miamzy",
+  "iat": 1797236414,
+  "exp": 1799828414,
+  "jti": "497ce95a-0238-48cb-808b-cf579d3fb544"
+}
+
+### Zoé passe une commande
+> POST /v1/restaurants/3/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+> {"items":[{"menuItemId":10,"quantity":1}]}
+< HTTP/1.1 201
+< content-type: application/json; charset=utf-8
+< location: /v1/orders/5002
+{
+  "id": 5002,
+  "userId": 332,
+  "restaurantId": 3,
+  "status": "pending",
+  "totalCents": 1000,
+  "createdAt": "2026-12-14T08:20:14.283Z",
+  "subtotalCents": 1000,
+  "discountCents": 0,
+  "promoCode": null,
+  "items": [
+    {
+      "menuItemId": 10,
+      "name": "Menu du jour",
+      "quantity": 1,
+      "unitPriceCents": 1000
+    }
+  ]
+}
+
+### 4. StatResto lit les commandes de Zoé
+> GET /v1/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "data": [
+    {
+      "id": 5002,
+      "restaurantId": 3,
+      "status": "pending",
+      "totalCents": 1000,
+      "subtotalCents": 1000,
+      "discountCents": 0,
+      "createdAt": "2026-12-14T08:20:14.283Z"
+    }
+  ],
+  "limit": 20,
+  "nextCursor": null
+}
+
+###    StatResto essaie de commander pour elle
+> POST /v1/restaurants/3/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec
+> {"items":[{"menuItemId":10,"quantity":1}]}
+< HTTP/1.1 403
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/forbidden",
+  "title": "Action interdite",
+  "status": 403,
+  "detail": "Votre rôle (partner) ne permet pas cette action. Rôles autorisés : client.",
+  "instance": "/v1/restaurants/3/orders"
+}
+
+### 5. Zoé consulte ses accords
+> GET /v1/me/grants
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+< HTTP/1.1 200
+< content-type: application/json; charset=utf-8
+{
+  "data": [
+    {
+      "id": "497ce95a-0238-48cb-808b-cf579d3fb544",
+      "partnerName": "StatResto",
+      "scope": "orders:read",
+      "createdAt": "2026-12-14T08:20:14.259Z",
+      "expiresAt": "2027-01-13T08:20:14.259Z"
+    }
+  ]
+}
+
+###    Zoé révoque l'accord
+> DELETE /v1/me/grants/497ce95a-0238-48cb-808b-cf579d3fb544
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…R3VV9qjT3Vkg
+< HTTP/1.1 204
+
+###    Le jeton de StatResto après révocation
+> GET /v1/orders
+> Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5…v2DZ73wC3oec
+< HTTP/1.1 401
+< content-type: application/problem+json; charset=utf-8
+< www-authenticate: Bearer realm="miamzy", error="invalid_token"
+{
+  "type": "/errors/token-revoked",
+  "title": "Authentification requise",
+  "status": 401,
+  "detail": "Cet accès a été révoqué ou a expiré. Demandez un nouvel accès.",
+  "instance": "/v1/orders"
+}
+
+###    Le même code rejoué
+> POST /v1/oauth/token
+> {"grant_type":"authorization_code","code":"B0ekzW17IoPVUU_Tj2Z8gZQ8E_uLhhGXYV3INKjX_js","client_id":"statresto","client_secret":"<secret StatResto>","redirect_uri":"http://localhost:4000/callback"}
+< HTTP/1.1 400
+< content-type: application/problem+json; charset=utf-8
+{
+  "type": "/errors/oauth-error",
+  "title": "Échange refusé",
+  "status": 400,
+  "detail": "Code déjà utilisé : l'accès correspondant a été révoqué par sécurité.",
+  "instance": "/v1/oauth/token",
+  "error": "invalid_grant"
+}
